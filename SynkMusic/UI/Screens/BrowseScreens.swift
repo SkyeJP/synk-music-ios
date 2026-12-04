@@ -182,12 +182,24 @@ final class HomeModel: ObservableObject {
 
 struct HomeView: View {
     @StateObject private var model = HomeModel()
+    @StateObject private var wrapped = WrappedModel()
+    @State private var wrappedOpen = false
+    @State private var story: WrappedResponse?
+    @State private var playlistAfterWrapped: String?
     @EnvironmentObject private var net: NetworkMonitor
     @Environment(\.navigate) private var navigate
     @Environment(\.playTrack) private var play
 
     var body: some View {
         LargeTitlePage(title: "Home") {
+            if let w = wrapped.current, let d = w.data {
+                WrappedEntryCard(year: d.year, cover: d.topSongs.first?.cover ?? "") {
+                    story = w
+                    wrappedOpen = true
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+            }
             if let sections = model.sections {
                 if sections.isEmpty {
                     if !net.online {
@@ -219,8 +231,27 @@ struct HomeView: View {
             }
         }
         .task { await model.load() }
+        .task { await wrapped.load() }
         .onChange(of: net.online) { _, on in if on && (model.sections?.isEmpty ?? true) { Task { await model.load() } } }
-        .refreshable { await model.load() }
+        .refreshable {
+            await model.load()
+            await wrapped.load()
+        }
+        .fullScreenCover(isPresented: $wrappedOpen, onDismiss: { openSavedPlaylist() }) {
+            if let w = story, let d = w.data {
+                WrappedStory(data: d, link: w.link, onClose: { wrappedOpen = false }, onOpenPlaylist: { id in
+                    playlistAfterWrapped = id
+                    wrappedOpen = false
+                })
+            }
+        }
+    }
+
+    /// The Wrapped playlist opens in Home once the story has gone.
+    private func openSavedPlaylist() {
+        guard let id = playlistAfterWrapped else { return }
+        playlistAfterWrapped = nil
+        navigate(.playlist(id))
     }
 
     @ViewBuilder private func card(_ it: HomeItem, first: Bool, queue: [Track]) -> some View {

@@ -31,6 +31,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>SYNK saves your Wrapped card to your photos.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>HostGrotesk.ttf</string>
