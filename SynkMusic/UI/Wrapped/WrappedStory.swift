@@ -196,6 +196,7 @@ struct WrappedStory: View {
             .foregroundStyle(Color.white)
         }
         .statusBarHidden(true)
+        .onAppear { clock.reset() }
         .onDisappear { saveTask?.cancel() }
         .onChange(of: paused) { _, p in
             if p { clock.pause() } else { clock.resume() }
