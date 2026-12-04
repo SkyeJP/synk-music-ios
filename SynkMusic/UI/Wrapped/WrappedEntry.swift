@@ -7,7 +7,7 @@ import UIKit
 final class WrappedModel: ObservableObject {
     @Published private(set) var response: WrappedResponse?
 
-    var open: WrappedResponse? { response.flatMap { $0.isOpen ? $0 : nil } }
+    var current: WrappedResponse? { response.flatMap { $0.isOpen ? $0 : nil } }
 
     func load() async {
         do {
@@ -49,7 +49,7 @@ struct WrappedEntryCard: View {
             .padding(12)
             .padding(.trailing, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(background)
+            .background(backdrop)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
@@ -59,7 +59,7 @@ struct WrappedEntryCard: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private var background: some View {
+    private var backdrop: some View {
         let pair = WrappedPalette.pair(0)
         return ZStack {
             pair.1

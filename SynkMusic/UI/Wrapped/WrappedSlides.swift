@@ -668,17 +668,17 @@ struct WrappedTimeMachineSlide: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
             let e = clock.elapsed(at: ctx.date)
-            let open = e >= WrappedTimeMachine.lead
+            let revealed = e >= WrappedTimeMachine.lead
             let step = Int(max(0, e - WrappedTimeMachine.lead) / WrappedTimeMachine.step)
             let active = min(max(0, years.count - 1), step)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 VStack(spacing: 10) {
-                    Text("One more thing").wrappedTitle(open ? 26 : 36)
-                    Text("Here's who you played most in the years before.").wrappedBody(open ? 15 : 19)
+                    Text("One more thing").wrappedTitle(revealed ? 26 : 36)
+                    Text("Here's who you played most in the years before.").wrappedBody(revealed ? 15 : 19)
                 }
                 .allowsHitTesting(false)
-                if open, years.indices.contains(active) {
+                if revealed, years.indices.contains(active) {
                     VStack(spacing: 18) {
                         chips(active)
                         year(years[active])
@@ -690,13 +690,13 @@ struct WrappedTimeMachineSlide: View {
                     .transition(AnyTransition.opacity.combined(with: AnyTransition.offset(y: 24)))
                 }
                 Spacer(minLength: 0)
-                Text("From your Last.fm history")
+                Text(verbatim: "From your Last.fm history")
                     .font(sans: 12, 500)
                     .foregroundStyle(Color.white.opacity(0.5))
                     .allowsHitTesting(false)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.easeInOut(duration: 0.4), value: open)
+            .animation(.easeInOut(duration: 0.4), value: revealed)
             .animation(.easeInOut(duration: 0.35), value: active)
         }
     }

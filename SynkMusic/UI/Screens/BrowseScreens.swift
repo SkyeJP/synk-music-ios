@@ -191,7 +191,7 @@ struct HomeView: View {
 
     var body: some View {
         LargeTitlePage(title: "Home") {
-            if let w = wrapped.open, let d = w.data {
+            if let w = wrapped.current, let d = w.data {
                 WrappedEntryCard(year: d.year, cover: d.topSongs.first?.cover ?? "") { wrappedOpen = true }
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
@@ -234,7 +234,7 @@ struct HomeView: View {
             await wrapped.load()
         }
         .fullScreenCover(isPresented: $wrappedOpen, onDismiss: { openSavedPlaylist() }) {
-            if let w = wrapped.open, let d = w.data {
+            if let w = wrapped.current, let d = w.data {
                 WrappedStory(data: d, link: w.link, onClose: { wrappedOpen = false }, onOpenPlaylist: { id in
                     playlistAfterWrapped = id
                     wrappedOpen = false

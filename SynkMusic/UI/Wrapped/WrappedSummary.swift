@@ -13,6 +13,14 @@ struct WrappedSummarySlide: View {
             WrappedSummaryCard(data: data)
                 .allowsHitTesting(false)
                 .wrappedReveal(0.05, y: 24)
+            if data.sources.lastfmPlays > 0 {
+                Text(verbatim: "Includes your Last.fm scrobbles from before you joined SYNK.")
+                    .font(sans: 12, 500)
+                    .foregroundStyle(Color.white.opacity(0.55))
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 12)
+                    .allowsHitTesting(false)
+            }
             HStack(spacing: 10) {
                 Button { saveImage() } label: {
                     Text("Save image")
@@ -37,14 +45,6 @@ struct WrappedSummarySlide: View {
             }
             .padding(.top, 16)
             .wrappedReveal(0.3)
-            if data.sources.lastfmPlays > 0 {
-                Text("Includes your Last.fm scrobbles from before you joined SYNK.")
-                    .font(sans: 12, 500)
-                    .foregroundStyle(Color.white.opacity(0.55))
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 14)
-                    .allowsHitTesting(false)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -71,7 +71,7 @@ struct WrappedShareImage: View {
                 Spacer(minLength: 0)
                 WrappedSummaryCard(data: data)
                 Spacer(minLength: 0)
-                Text("synkmusic.co.uk")
+                Text(verbatim: "synkmusic.co.uk")
                     .font(sans: 13, 600)
                     .foregroundStyle(Color.white.opacity(0.6))
                     .padding(.bottom, 26)
