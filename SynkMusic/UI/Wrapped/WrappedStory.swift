@@ -45,7 +45,7 @@ enum WrappedSlide: Hashable {
             s.append(.timeMachineIntro)
             s += d.pastYears.indices.map { WrappedSlide.year($0) }
         }
-        s += [.end, .party]
+        s += [.end, .summary, .party]
         return s
     }
 
@@ -664,6 +664,7 @@ struct WrappedSlideView: View {
                              step: step)
         case .year(let i): WrappedYearSlide(model: model, index: i, size: size)
         case .end: WrappedEndSlide(year: d.year, step: step)
+        case .summary: WrappedSummarySlide(model: model, size: size)
         case .party: WrappedPartySlide(model: model, step: step)
         default: EmptyView()
         }
