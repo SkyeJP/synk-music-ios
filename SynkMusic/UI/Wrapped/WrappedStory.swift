@@ -36,6 +36,16 @@ enum WrappedSlide: Hashable {
         if d.listeningPlace != nil { s += [.placeIntro, .place] }
         if !d.topArtists.isEmpty { s += [.artistsIntro, .cardPack, .artistCards, .topArtist] }
         if d.topArtists.count >= 2 { s.append(.topArtists) }
+        if let t = d.twin {
+            s += [.twinIntro, .twin]
+            if t.hasConnection { s.append(.twinConnected) }
+            if t.pick != nil { s.append(.twinPick) }
+        }
+        if !d.pastYears.isEmpty {
+            s.append(.timeMachineIntro)
+            s += d.pastYears.indices.map { WrappedSlide.year($0) }
+        }
+        s += [.end, .party]
         return s
     }
 
@@ -638,6 +648,20 @@ struct WrappedSlideView: View {
         case .topArtist:
             if let a = d.topArtists.first { WrappedTopArtistSlide(artist: a, year: d.year, size: size) }
         case .topArtists: WrappedTopArtistsSlide(artists: d.topArtists, year: d.year, size: size)
+        case .twinIntro: WrappedPairSlide(title: "Don't freak out, but you have a twin", then: "Sonically speaking.", step: step)
+        case .twin:
+            if let t = d.twin { WrappedTwinSlide(twin: t, size: size) }
+        case .twinConnected:
+            if let t = d.twin { WrappedTwinConnectedSlide(twin: t, step: step) }
+        case .twinPick:
+            if let p = d.twin?.pick { WrappedTwinPickSlide(model: model, pick: p, step: step, size: size) }
+        case .timeMachineIntro:
+            WrappedPairSlide(title: "Oh, and one more thing",
+                             then: "We built you a time machine. See you in \(d.pastYears.first.map { String($0.year) } ?? "the past").",
+                             step: step)
+        case .year(let i): WrappedYearSlide(model: model, index: i, size: size)
+        case .end: WrappedEndSlide(year: d.year, step: step)
+        case .party: WrappedPartySlide(model: model, step: step)
         default: EmptyView()
         }
     }

@@ -244,8 +244,8 @@ extension View {
     }
 
     /// The part of a slide that shows once the story reaches `step` ("then" in the spec).
-    func wrappedThen(_ step: Int, _ at: Int = 1, y: CGFloat = 16) -> some View {
-        modifier(WrappedThenStep(on: step >= at, y: y))
+    func wrappedThen(_ step: Int, _ at: Int = 1, y: CGFloat = 16, delay: Double = 0) -> some View {
+        modifier(WrappedThenStep(on: step >= at, y: y, delay: delay))
     }
 
     func wrappedShadow() -> some View {
@@ -293,11 +293,12 @@ private struct WrappedAppear: ViewModifier {
 private struct WrappedThenStep: ViewModifier {
     let on: Bool
     let y: CGFloat
+    let delay: Double
 
     func body(content: Content) -> some View {
         content
             .opacity(on ? 1 : 0)
             .offset(y: on ? 0 : y)
-            .animation(.spring(response: 0.6, dampingFraction: 0.85), value: on)
+            .animation(.spring(response: 0.6, dampingFraction: 0.85).delay(on ? delay : 0), value: on)
     }
 }
