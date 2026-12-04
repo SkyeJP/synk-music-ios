@@ -247,7 +247,7 @@ struct HomeView: View {
     @ViewBuilder private func wrappedScreen(_ c: WrappedCover) -> some View {
         switch c {
         case .story(let chapter):
-            if let w = story, let d = w.data {
+            if let w = story ?? wrapped.current, let d = w.data {
                 WrappedStory(data: d, link: w.link, openedCount: w.openedCount, start: chapter,
                              avatar: AuthStore.shared.user?.avatarUrl,
                              onClose: { cover = nil },
