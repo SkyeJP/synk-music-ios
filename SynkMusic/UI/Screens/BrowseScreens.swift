@@ -183,8 +183,9 @@ final class HomeModel: ObservableObject {
 struct HomeView: View {
     @StateObject private var model = HomeModel()
     @StateObject private var wrapped = WrappedModel()
-    @State private var wrappedOpen = false
+    @State private var cover: WrappedCover?
     @State private var story: WrappedResponse?
+    @State private var afterStory: WrappedCover?
     @State private var playlistAfterWrapped: String?
     @EnvironmentObject private var net: NetworkMonitor
     @Environment(\.navigate) private var navigate
@@ -193,12 +194,13 @@ struct HomeView: View {
     var body: some View {
         LargeTitlePage(title: "Home") {
             if let w = wrapped.current, let d = w.data {
-                WrappedEntryCard(year: d.year, cover: d.topSongs.first?.cover ?? "") {
-                    story = w
-                    wrappedOpen = true
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
+                WrappedHub(year: d.year, chapters: wrapped.chapters(d, openedCount: w.openedCount), seen: wrapped.seen,
+                           opened: wrapped.opened, playlistId: wrapped.playlistId,
+                           open: { c in
+                               story = w
+                               cover = c
+                           },
+                           openPlaylist: { id in navigate(.playlist(id)) })
             }
             if let sections = model.sections {
                 if sections.isEmpty {
@@ -237,18 +239,41 @@ struct HomeView: View {
             await model.load()
             await wrapped.load()
         }
-        .fullScreenCover(isPresented: $wrappedOpen, onDismiss: { openSavedPlaylist() }) {
-            if let w = story, let d = w.data {
-                WrappedStory(data: d, link: w.link, onClose: { wrappedOpen = false }, onOpenPlaylist: { id in
-                    playlistAfterWrapped = id
-                    wrappedOpen = false
-                })
-            }
+        .fullScreenCover(item: $cover, onDismiss: { afterWrapped() }) { c in
+            wrappedScreen(c)
         }
     }
 
-    /// The Wrapped playlist opens in Home once the story has gone.
-    private func openSavedPlaylist() {
+    @ViewBuilder private func wrappedScreen(_ c: WrappedCover) -> some View {
+        switch c {
+        case .story(let chapter):
+            if let w = story, let d = w.data {
+                WrappedStory(data: d, link: w.link, openedCount: w.openedCount, start: chapter,
+                             avatar: AuthStore.shared.user?.avatarUrl,
+                             onClose: { cover = nil },
+                             onOpenPlaylist: { id in
+                                 playlistAfterWrapped = id
+                                 cover = nil
+                             },
+                             onPlaylistSaved: { id in wrapped.playlistId = id },
+                             onParty: {
+                                 afterStory = .party
+                                 cover = nil
+                             })
+            }
+        case .party:
+            WrappedPartyScreen(year: story?.year ?? wrapped.current?.year ?? 0, onClose: { cover = nil })
+        }
+    }
+
+    /// A playlist or the party opens once the story has gone.
+    private func afterWrapped() {
+        wrapped.refresh()
+        if let next = afterStory {
+            afterStory = nil
+            cover = next
+            return
+        }
         guard let id = playlistAfterWrapped else { return }
         playlistAfterWrapped = nil
         navigate(.playlist(id))
