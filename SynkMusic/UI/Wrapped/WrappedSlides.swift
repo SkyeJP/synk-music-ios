@@ -120,13 +120,13 @@ struct WrappedFirstSongSlide: View {
         let side = min(240, size.width * 0.66, size.height * 0.38)
         SlideColumn {
             WrappedKicker("Your first song of \(year)")
-            Artwork(url: song.cover, radius: 12)
+            Artwork(url: song.song.cover, radius: 12)
                 .frame(width: side, height: side)
                 .coverShadow()
                 .padding(.top, 24)
                 .wrappedReveal(0.1, y: 0, scale: 0.8)
-            Text(song.name).wrappedTitle(30).padding(.top, 24)
-            Text(song.artist).wrappedBody().lineLimit(2).padding(.top, 4)
+            Text(song.song.name).wrappedTitle(30).padding(.top, 24)
+            Text(song.song.artist).wrappedBody().lineLimit(2).padding(.top, 4)
             if let w = when {
                 Text(w).wrappedNote().padding(.top, 16).wrappedReveal(0.5)
             }
@@ -183,7 +183,7 @@ struct WrappedGenresSlide: View {
                             .font(display: 26, 800)
                             .foregroundStyle(Color.white.opacity(0.5))
                             .frame(width: 30, alignment: .leading)
-                        Text(g).font(display: 26, 700).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(g.name).font(display: 26, 700).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .wrappedReveal(0.6 + Double(i) * 0.45, x: 28, y: 0)
                 }
