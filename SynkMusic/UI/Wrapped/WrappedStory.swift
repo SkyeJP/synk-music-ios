@@ -47,6 +47,12 @@ enum WrappedSlide: Hashable {
     }
 }
 
+/// "Save as playlist" on the top songs slide.
+enum WrappedSave: Equatable {
+    case idle, saving, saved
+    case failed(String)
+}
+
 enum WrappedTimeMachine {
     static let lead = 2.0
     static let step = 3.5
@@ -104,6 +110,7 @@ struct WrappedStory: View {
     let data: WrappedData
     let link: String?
     let onClose: () -> Void
+    let onOpenPlaylist: (String) -> Void
     private let slides: [WrappedSlide]
     private let cards: [WrappedArtist]
 
@@ -112,6 +119,8 @@ struct WrappedStory: View {
     @State private var card = 0
     @State private var flipped = false
     @State private var press: Press?
+    @State private var playlistSave = WrappedSave.idle
+    @State private var saveTask: Task<Void, Never>?
     @GestureState private var pressing = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -120,16 +129,17 @@ struct WrappedStory: View {
         var time: Date
     }
 
-    init(data: WrappedData, link: String?, onClose: @escaping () -> Void) {
+    init(data: WrappedData, link: String?, onClose: @escaping () -> Void, onOpenPlaylist: @escaping (String) -> Void) {
         self.data = data
         self.link = link
         self.onClose = onClose
+        self.onOpenPlaylist = onOpenPlaylist
         slides = WrappedSlide.build(data)
         cards = Array(data.topArtists.prefix(5).reversed())
     }
 
     private var slide: WrappedSlide { slides[min(index, slides.count - 1)] }
-    private var paused: Bool { pressing || scenePhase != .active }
+    private var paused: Bool { pressing || playlistSave == .saving || scenePhase != .active }
 
     var body: some View {
         ZStack {
@@ -186,6 +196,7 @@ struct WrappedStory: View {
             .foregroundStyle(Color.white)
         }
         .statusBarHidden(true)
+        .onDisappear { saveTask?.cancel() }
         .onChange(of: paused) { _, p in
             if p { clock.pause() } else { clock.resume() }
         }
@@ -205,6 +216,27 @@ struct WrappedStory: View {
     private var waitFraction: Double {
         if slide == .artistCards, !cards.isEmpty { return Double(min(card + 1, cards.count)) / Double(cards.count) }
         return 1
+    }
+
+    /// Saves "Your Top Songs {year}", says so, then opens it.
+    private func savePlaylist() {
+        if playlistSave == .saving || playlistSave == .saved { return }
+        playlistSave = .saving
+        let year = data.year
+        saveTask = Task {
+            do {
+                let r = try await API.shared.saveWrappedPlaylist(year: year)
+                if Task.isCancelled { return }
+                playlistSave = .saved
+                await LibraryModel.shared.loadPlaylists()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled || r.playlistId.isEmpty { return }
+                onOpenPlaylist(r.playlistId)
+            } catch {
+                if Task.isCancelled { return }
+                playlistSave = .failed((error as? APIError)?.message ?? "Couldn't save the playlist")
+            }
+        }
     }
 
     // MARK: navigation
@@ -271,7 +303,8 @@ struct WrappedStory: View {
         case .topSong:
             if let t = data.topSongs.first { WrappedTopSongSlide(song: t, size: size) }
         case .topSongs:
-            WrappedTopSongsSlide(songs: Array(data.topSongs.prefix(5)))
+            WrappedTopSongsSlide(songs: Array(data.topSongs.prefix(5)), canSave: !data.playlist.isEmpty,
+                                 state: playlistSave, onSave: { savePlaylist() })
         case .topAlbum:
             if let a = data.topAlbums.first { WrappedTopAlbumSlide(album: a, size: size) }
         case .topAlbums:

@@ -300,6 +300,9 @@ struct WrappedTopSongSlide: View {
 
 struct WrappedTopSongsSlide: View {
     let songs: [WrappedSong]
+    let canSave: Bool
+    let state: WrappedSave
+    let onSave: () -> Void
 
     var body: some View {
         SlideColumn {
@@ -312,7 +315,39 @@ struct WrappedTopSongsSlide: View {
                 }
             }
             .allowsHitTesting(false)
+            if canSave {
+                Button { onSave() } label: {
+                    HStack(spacing: 10) {
+                        if state == .saving { ProgressView().tint(Color.black) }
+                        Text(label)
+                    }
+                    .font(sans: 15, 700)
+                    .foregroundStyle(Color.black)
+                    .padding(.horizontal, 26)
+                    .frame(height: 48)
+                    .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(PressStyle())
+                .disabled(state == .saving || state == .saved)
+                .padding(.top, 20)
+                .wrappedReveal(0.8)
+                if let e = failure {
+                    Text(e)
+                        .font(sans: 13, 500)
+                        .foregroundStyle(Color.white.opacity(0.7))
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 10)
+                        .allowsHitTesting(false)
+                }
+            }
         }
+    }
+
+    private var label: String { state == .saved ? "Saved to your library" : "Save as playlist" }
+
+    private var failure: String? {
+        if case .failed(let m) = state { return m }
+        return nil
     }
 }
 
