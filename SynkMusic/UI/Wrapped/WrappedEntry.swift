@@ -60,25 +60,6 @@ struct WrappedEntryCard: View {
     }
 
     private var backdrop: some View {
-        let pair = WrappedPalette.pair(0)
-        return ZStack {
-            pair.1
-            WrappedShard(points: [CGPoint(x: 0.5, y: 0), CGPoint(x: 1, y: 0), CGPoint(x: 1, y: 1), CGPoint(x: 0.74, y: 1), CGPoint(x: 0.62, y: 0.42)])
-                .fill(pair.0)
-            WrappedShard(points: [CGPoint(x: 0.36, y: 1), CGPoint(x: 0.58, y: 0.6), CGPoint(x: 0.68, y: 1)])
-                .fill(pair.0.opacity(0.55))
-        }
-    }
-}
-
-/// A polygon in unit coordinates of its frame.
-struct WrappedShard: Shape {
-    let points: [CGPoint]
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.addLines(points.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) })
-        p.closeSubpath()
-        return p
+        WrappedBackground(kind: .ripple(.ripple))
     }
 }

@@ -239,10 +239,14 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $wrappedOpen, onDismiss: { openSavedPlaylist() }) {
             if let w = story, let d = w.data {
-                WrappedStory(data: d, link: w.link, onClose: { wrappedOpen = false }, onOpenPlaylist: { id in
-                    playlistAfterWrapped = id
-                    wrappedOpen = false
-                })
+                WrappedStory(data: d, link: w.link, openedCount: w.openedCount, avatar: AuthStore.shared.user?.avatarUrl,
+                             onClose: { wrappedOpen = false },
+                             onOpenPlaylist: { id in
+                                 playlistAfterWrapped = id
+                                 wrappedOpen = false
+                             },
+                             onPlaylistSaved: { _ in },
+                             onParty: {})
             }
         }
     }

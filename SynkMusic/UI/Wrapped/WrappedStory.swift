@@ -1,80 +1,212 @@
 import SwiftUI
 import UIKit
 
-/// The slides in the order every SYNK app shows them; a slide is left out when its data is missing.
+/// Every slide in the order all SYNK apps show them (web docs/wrapped.md); a slide
+/// is left out when its data is missing.
 enum WrappedSlide: Hashable {
-    case intro, firstSong, minutes, genres, listeningAge, songsIntro
+    case intro, opened, firstSong, minutesIntro, minutes, ageIntro, listeningAge, genresIntro, genres, soundIntro, soundStatus
+    case songsIntro
+    /// Index into topSongs: 2 is #3, 0 is #1.
     case song(Int)
-    case topSong, topSongs, topAlbum, topAlbums, artistsIntro, artistCards, topArtist, topArtists
-    case timeMachine, personality, biggestDay, summary
+    case topSongs, playlist, playlistsIntro, topPlaylists, albumsIntro, albumCrate, topAlbums, placeIntro, place
+    case artistsIntro, cardPack, artistCards, topArtist, topArtists, twinIntro, twin, twinConnected, twinPick, timeMachineIntro
+    /// Index into pastYears.
+    case year(Int)
+    case end, summary, party
 
-    static func build(_ d: WrappedData) -> [WrappedSlide] {
+    static func build(_ d: WrappedData, openedCount: Int?) -> [WrappedSlide] {
         var s: [WrappedSlide] = [.intro]
+        if (openedCount ?? 0) > 0 { s.append(.opened) }
         if d.firstSong != nil { s.append(.firstSong) }
-        s.append(.minutes)
-        if !d.topGenres.isEmpty { s.append(.genres) }
-        if d.listeningAge != nil { s.append(.listeningAge) }
-        if d.topSongs.count >= 3 { s += [.songsIntro, .song(2)] }
-        if d.topSongs.count >= 2 { s.append(.song(1)) }
-        if !d.topSongs.isEmpty { s += [.topSong, .topSongs] }
-        if !d.topAlbums.isEmpty { s.append(.topAlbum) }
-        if d.topAlbums.count >= 2 { s.append(.topAlbums) }
-        if !d.topArtists.isEmpty { s += [.artistsIntro, .artistCards, .topArtist] }
-        if d.topArtists.count >= 2 { s.append(.topArtists) }
-        if !d.pastYears.isEmpty { s.append(.timeMachine) }
-        if d.personality != nil { s.append(.personality) }
-        if d.biggestDay != nil { s.append(.biggestDay) }
-        s.append(.summary)
+        if d.minutes > 0 { s += [.minutesIntro, .minutes] }
+        if d.listeningAge != nil { s += [.ageIntro, .listeningAge] }
+        if !d.topGenres.isEmpty { s += [.genresIntro, .genres] }
+        if d.soundStatus != nil { s += [.soundIntro, .soundStatus] }
         return s
     }
 
-    /// How long the slide shows before moving on; nil waits for the user.
-    func seconds(_ d: WrappedData) -> Double? {
+    func key(_ d: WrappedData) -> String {
         switch self {
-        case .artistCards, .summary: return nil
-        case .song, .topSong: return 6
-        case .timeMachine: return WrappedTimeMachine.lead + WrappedTimeMachine.step * Double(max(1, d.pastYears.count))
+        case .intro: return "intro"
+        case .opened: return "opened"
+        case .firstSong: return "first-song"
+        case .minutesIntro: return "minutes-intro"
+        case .minutes: return "minutes"
+        case .ageIntro: return "age-intro"
+        case .listeningAge: return "listening-age"
+        case .genresIntro: return "genres-intro"
+        case .genres: return "genres"
+        case .soundIntro: return "sound-intro"
+        case .soundStatus: return "sound-status"
+        case .songsIntro: return "songs-intro"
+        case .song(let i): return "song-\(i + 1)"
+        case .topSongs: return "top-songs"
+        case .playlist: return "top-songs-playlist"
+        case .playlistsIntro: return "playlists-intro"
+        case .topPlaylists: return "top-playlists"
+        case .albumsIntro: return "albums-intro"
+        case .albumCrate: return "album-crate"
+        case .topAlbums: return "top-albums"
+        case .placeIntro: return "place-intro"
+        case .place: return "listening-place"
+        case .artistsIntro: return "artists-intro"
+        case .cardPack: return "card-pack"
+        case .artistCards: return "artist-cards"
+        case .topArtist: return "top-artist"
+        case .topArtists: return "top-artists"
+        case .twinIntro: return "twin-intro"
+        case .twin: return "twin"
+        case .twinConnected: return "twin-connected"
+        case .twinPick: return "twin-pick"
+        case .timeMachineIntro: return "time-machine-intro"
+        case .year(let i): return "year-\(d.pastYears.indices.contains(i) ? d.pastYears[i].year : i)"
+        case .end: return "end"
+        case .summary: return "summary"
+        case .party: return "party"
+        }
+    }
+
+    var theme: WrappedTheme {
+        switch self {
+        case .intro, .opened, .songsIntro, .song, .topSongs, .playlist, .artistsIntro, .cardPack, .timeMachineIntro, .end, .summary, .party:
+            return .ripple
+        case .firstSong, .genresIntro, .genres, .placeIntro, .place: return .coral
+        case .minutesIntro, .playlistsIntro, .topPlaylists: return .lime
+        case .minutes, .twinIntro, .twin, .twinConnected, .twinPick: return .mint
+        case .ageIntro, .listeningAge, .albumsIntro, .albumCrate, .topAlbums, .artistCards, .topArtist, .topArtists: return .violet
+        case .soundIntro, .soundStatus: return .gold
+        case .year(let i): return [WrappedTheme.violet, .coral, .lime, .mint, .gold, .ripple][i % 6]
+        }
+    }
+
+    /// How many "then" parts follow the first; each shows 1.2 s after the last.
+    var steps: Int {
+        switch self {
+        case .minutes, .song(2), .topSongs, .playlistsIntro, .albumCrate, .cardPack, .artistCards, .topArtist, .topArtists, .twin,
+             .year, .summary:
+            return 0
+        case .soundIntro, .end: return 2
+        default: return 1
+        }
+    }
+
+    /// Time on the slide after its last part shows; nil waits for the user.
+    var seconds: Double? {
+        switch self {
+        case .albumCrate, .cardPack, .artistCards, .summary, .party: return nil
+        case .song: return 6
         default: return 7
         }
     }
 
-    /// Slides with buttons; on the others every touch goes to the story.
+    /// Slides with "Share this story".
+    var share: Bool {
+        switch self {
+        case .firstSong, .minutes, .listeningAge, .genres, .soundStatus, .song(0), .topSongs, .topPlaylists, .topAlbums, .place,
+             .topArtist, .topArtists, .twin, .year:
+            return true
+        default: return false
+        }
+    }
+
+    /// Slides with their own buttons or gestures; on the others every touch goes to the story.
     var interactive: Bool {
         switch self {
-        case .topSongs, .artistCards, .timeMachine, .summary: return true
+        case .genres, .playlist, .topPlaylists, .albumCrate, .place, .cardPack, .artistCards, .twinPick, .year, .summary, .party:
+            return true
         default: return false
+        }
+    }
+
+    /// The round Next button; slides that wait for a gesture have their own.
+    var nextButton: Bool {
+        switch self {
+        case .albumCrate, .cardPack, .artistCards, .party: return false
+        default: return true
+        }
+    }
+
+    var isCover: Bool {
+        if case .song = self { return true }
+        return false
+    }
+
+    var chapter: WrappedChapter? {
+        switch self {
+        case .ageIntro, .listeningAge: return .age
+        case .genresIntro, .genres: return .genres
+        case .soundIntro, .soundStatus: return .sound
+        case .songsIntro, .song, .topSongs, .playlist: return .songs
+        case .albumsIntro, .albumCrate, .topAlbums: return .albums
+        case .placeIntro, .place: return .place
+        case .artistsIntro, .cardPack, .artistCards, .topArtist, .topArtists: return .artists
+        case .twinIntro, .twin, .twinConnected, .twinPick: return .twin
+        case .timeMachineIntro, .year: return .timeMachine
+        default: return nil
         }
     }
 }
 
-/// "Save as playlist" on the top songs slide.
+/// The chapters Home offers to revisit.
+enum WrappedChapter: String, CaseIterable {
+    case age, genres, sound, songs, albums, place, artists, twin, timeMachine
+
+    var title: String {
+        switch self {
+        case .age: return "Listening Age"
+        case .genres: return "Top Genres"
+        case .sound: return "Sound Status"
+        case .songs: return "Top Songs"
+        case .albums: return "Top Albums"
+        case .place: return "Listening Place"
+        case .artists: return "Top Artists"
+        case .twin: return "Audio Twin"
+        case .timeMachine: return "Time Machine"
+        }
+    }
+
+    var theme: WrappedTheme {
+        switch self {
+        case .age, .albums: return .violet
+        case .genres, .place: return .coral
+        case .sound: return .gold
+        case .songs, .artists, .timeMachine: return .ripple
+        case .twin: return .mint
+        }
+    }
+}
+
+/// What this device remembers of each year's story: the furthest slide and the chapters seen.
+enum WrappedProgress {
+    private static func key(_ year: Int, _ what: String) -> String { "synk.wrapped.\(year).\(what)" }
+
+    static func furthest(_ year: Int) -> Int? {
+        let d = UserDefaults.standard
+        return d.object(forKey: key(year, "furthest")) == nil ? nil : d.integer(forKey: key(year, "furthest"))
+    }
+
+    static func seen(_ year: Int) -> Set<WrappedChapter> {
+        Set((UserDefaults.standard.stringArray(forKey: key(year, "seen")) ?? []).compactMap { WrappedChapter(rawValue: $0) })
+    }
+
+    static func reached(_ year: Int, index: Int, chapter: WrappedChapter?) {
+        let d = UserDefaults.standard
+        if index > (furthest(year) ?? -1) { d.set(index, forKey: key(year, "furthest")) }
+        if let chapter {
+            var s = seen(year)
+            if s.insert(chapter).inserted { d.set(s.map { $0.rawValue }, forKey: key(year, "seen")) }
+        }
+    }
+}
+
+/// "Add to your library" and "Add to Liked Songs".
 enum WrappedSave: Equatable {
     case idle, saving, saved
     case failed(String)
 }
 
-enum WrappedTimeMachine {
-    static let lead = 2.0
-    static let step = 3.5
-}
-
-enum WrappedPalette {
-    static let pairs: [(Color, Color)] = [
-        (Color(hex: 0x2F6BFF), Color(hex: 0x0B1F66)),
-        (Color(hex: 0x18C29C), Color(hex: 0x064A3F)),
-        (Color(hex: 0xFF8A00), Color(hex: 0x7A2E00)),
-        (Color(hex: 0x8B5CF6), Color(hex: 0x2E1065)),
-        (Color(hex: 0x00B4D8), Color(hex: 0x023E8A)),
-        (Color(hex: 0xF2C94C), Color(hex: 0x6B4E00)),
-        (Color(hex: 0x4ADE80), Color(hex: 0x14532D)),
-    ]
-    static let night = Color(hex: 0x070708)
-
-    static func pair(_ i: Int) -> (Color, Color) { pairs[abs(i) % pairs.count] }
-}
-
 /// Time on the current slide. A plain class so ticking never redraws the story;
-/// the progress bars and timed slides read it from their own timelines.
+/// the progress bars and timed pieces read it from their own timelines.
 final class StoryClock {
     private var start = Date()
     private var banked: TimeInterval = 0
@@ -84,10 +216,8 @@ final class StoryClock {
         banked + (running ? max(0, now.timeIntervalSince(start)) : 0)
     }
 
-    func reset() { seek(0) }
-
-    func seek(_ t: TimeInterval) {
-        banked = t
+    func reset() {
+        banked = 0
         start = Date()
     }
 
@@ -104,52 +234,263 @@ final class StoryClock {
     }
 }
 
-/// SYNK Wrapped as a full-screen story: tap the right two thirds for next, the
-/// left third for back, hold to pause, swipe sideways to move.
-struct WrappedStory: View {
+extension Array {
+    subscript(wrappedSafe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}
+
+/// Everything the story and its slides share: where it is, the "then" step, the
+/// interactive bits and the music.
+@MainActor
+final class WrappedStoryModel: ObservableObject {
+    static let thenDelay = 1.2
+
     let data: WrappedData
     let link: String?
-    let onClose: () -> Void
-    let onOpenPlaylist: (String) -> Void
-    private let slides: [WrappedSlide]
-    private let cards: [WrappedArtist]
+    let slides: [WrappedSlide]
+    let cards: [WrappedArtist]
+    let crate: [WrappedAlbum]
+    let clock = StoryClock()
+    let sound = WrappedSound()
+    let avatar: String?
 
-    @State private var index = 0
-    @State private var clock = StoryClock()
-    @State private var card = 0
-    @State private var flipped = false
-    @State private var press: Press?
-    @State private var playlistSave = WrappedSave.idle
-    @State private var saveTask: Task<Void, Never>?
-    @GestureState private var pressing = false
-    @Environment(\.scenePhase) private var scenePhase
+    @Published private(set) var index = 0
+    @Published private(set) var step = 0
+    let openedCount: Int?
+    @Published var genre = 0 { didSet { playSlideSong() } }
+    @Published var placeSong = 0 { didSet { playSlideSong() } }
+    @Published var crateIndex = 0 { didSet { playSlideSong() } }
+    @Published var card = 0 { didSet { playSlideSong() } }
+    @Published var flipped = false
+    @Published var ripped = false
+    @Published var page = 0
+    @Published var save = WrappedSave.idle { didSet { updateClock() } }
+    @Published var like = WrappedSave.idle
+    @Published var sharing = false { didSet { updateClock() } }
+    var holding = false { didSet { updateClock() } }
+    private var sceneActive = true
+    private var began = false
 
-    private struct Press: Equatable {
-        var at: CGPoint
-        var time: Date
-    }
+    var onClose: () -> Void = {}
+    var onOpenPlaylist: (String) -> Void = { _ in }
+    var onPlaylistSaved: (String) -> Void = { _ in }
+    var onParty: () -> Void = {}
 
-    init(data: WrappedData, link: String?, onClose: @escaping () -> Void, onOpenPlaylist: @escaping (String) -> Void) {
+    init(data: WrappedData, link: String?, openedCount: Int?, start: WrappedChapter?, avatar: String?) {
         self.data = data
         self.link = link
-        self.onClose = onClose
-        self.onOpenPlaylist = onOpenPlaylist
-        slides = WrappedSlide.build(data)
+        self.openedCount = openedCount
+        self.avatar = avatar
+        slides = WrappedSlide.build(data, openedCount: openedCount)
         cards = Array(data.topArtists.prefix(5).reversed())
+        crate = Array(data.topAlbums.prefix(5).reversed())
+        if let start, let i = slides.firstIndex(where: { $0.chapter == start }) { index = i }
     }
 
-    private var slide: WrappedSlide { slides[min(index, slides.count - 1)] }
-    private var paused: Bool { pressing || playlistSave == .saving || scenePhase != .active }
+    var slide: WrappedSlide { slides[min(index, slides.count - 1)] }
+    var lead: Double { Double(slide.steps) * WrappedStoryModel.thenDelay }
+    var theme: WrappedTheme { slide.theme }
+
+    var backdrop: WrappedBackdropKind {
+        switch slide {
+        case .song(let i): return .cover(data.topSongs[wrappedSafe: i]?.cover ?? "")
+        case .timeMachineIntro: return .swirl(slide.theme)
+        default: return .ripple(slide.theme)
+        }
+    }
+
+    var ink: Color { slide.isCover ? Color.white : slide.theme.headline }
+
+    /// How full the current bar is on slides that wait for the user.
+    var waitFraction: Double {
+        switch slide {
+        case .albumCrate: return crate.isEmpty ? 1 : Double(crateIndex + 1) / Double(crate.count)
+        case .artistCards: return cards.isEmpty ? 1 : Double(card + 1) / Double(cards.count)
+        case .cardPack: return ripped ? 1 : 0
+        case .summary: return Double(page + 1) / 3
+        default: return 1
+        }
+    }
+
+    // MARK: lifecycle
+
+    func begin() {
+        guard !began else { return }
+        began = true
+        clock.reset()
+        sound.start()
+        playSlideSong()
+        WrappedProgress.reached(data.year, index: index, chapter: slide.chapter)
+        let year = data.year
+        Task { _ = try? await API.shared.wrappedOpened(year: year) }
+    }
+
+    func end() {
+        sound.stop()
+    }
+
+    func scene(active: Bool) {
+        guard began, active != sceneActive else { return }
+        sceneActive = active
+        updateClock()
+        if active {
+            sound.start()
+            playSlideSong()
+        } else {
+            sound.stop()
+        }
+    }
+
+    func close() { onClose() }
+
+    func tick() {
+        guard began else { return }
+        let e = clock.elapsed()
+        let s = min(slide.steps, Int(e / WrappedStoryModel.thenDelay))
+        if s != step { step = s }
+        guard let limit = slide.seconds else { return }
+        if e >= lead + limit { next() }
+    }
+
+    private func updateClock() {
+        if holding || !sceneActive || sharing || save == .saving { clock.pause() } else { clock.resume() }
+    }
+
+    // MARK: moving
+
+    func next() {
+        if index < slides.count - 1 { go(index + 1) }
+    }
+
+    func back() {
+        if index > 0 {
+            go(index - 1)
+        } else {
+            clock.reset()
+            step = 0
+        }
+    }
+
+    func go(_ i: Int) {
+        guard slides.indices.contains(i), !sharing else { return }
+        clock.reset()
+        step = 0
+        withAnimation(.easeInOut(duration: 0.35)) { index = i }
+        genre = 0
+        placeSong = 0
+        crateIndex = 0
+        card = 0
+        flipped = false
+        ripped = false
+        page = 0
+        WrappedProgress.reached(data.year, index: i, chapter: slides[i].chapter)
+        playSlideSong()
+    }
+
+    func go(_ slide: WrappedSlide) {
+        if let i = slides.firstIndex(of: slide) { go(i) }
+    }
+
+    // MARK: sound
+
+    /// The slide's song; nil keeps the last one playing.
+    var slideSong: WrappedSongRef? {
+        let d = data
+        switch slide {
+        case .intro: return d.soundtrack.intro
+        case .firstSong: return d.firstSong?.song
+        case .minutes: return d.soundtrack.minutes
+        case .listeningAge: return d.listeningAge?.song
+        case .genres: return d.topGenres[wrappedSafe: genre]?.song
+        case .soundStatus: return d.soundStatus?.song
+        case .song(let i): return d.topSongs[wrappedSafe: i]?.song
+        case .topSongs: return d.soundtrack.countdown
+        case .topPlaylists: return d.soundtrack.playlists
+        case .albumsIntro: return d.soundtrack.albums
+        case .albumCrate: return crate[wrappedSafe: crateIndex]?.song
+        case .place: return d.listeningPlace?.songs[wrappedSafe: placeSong]
+        case .artistsIntro, .cardPack: return d.soundtrack.artists
+        case .artistCards: return cards[wrappedSafe: card]?.song
+        case .topArtist: return d.topArtists.first?.song
+        case .twin, .twinConnected: return d.soundtrack.twin
+        case .twinPick: return d.twin?.pick
+        case .timeMachineIntro: return d.soundtrack.timeMachine
+        case .year(let i): return d.pastYears[wrappedSafe: i]?.song
+        case .end: return d.soundtrack.end
+        case .summary: return d.soundtrack.summary
+        default: return nil
+        }
+    }
+
+    func playSlideSong() {
+        guard began, sceneActive else { return }
+        sound.play(slideSong)
+    }
+
+    // MARK: actions
+
+    /// Saves "Your Top Songs {year}", says so, then opens it.
+    func savePlaylist() {
+        if save == .saving || save == .saved { return }
+        save = .saving
+        let year = data.year
+        Task {
+            do {
+                let r = try await API.shared.saveWrappedPlaylist(year: year)
+                save = .saved
+                if !r.playlistId.isEmpty { onPlaylistSaved(r.playlistId) }
+                await LibraryModel.shared.loadPlaylists()
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                if !r.playlistId.isEmpty, slide == .playlist { onOpenPlaylist(r.playlistId) }
+            } catch {
+                save = .failed((error as? APIError)?.message ?? "Couldn't save the playlist")
+            }
+        }
+    }
+
+    /// The twin's pick into Liked Songs, with the app's normal like call.
+    func likePick() {
+        guard let id = data.twin?.pick?.id, like != .saving, like != .saved else { return }
+        like = .saving
+        Task {
+            do {
+                try await API.shared.setLiked(id, true)
+                like = .saved
+                LikesStore.shared.refresh()
+            } catch {
+                like = .failed((error as? APIError)?.message ?? "Couldn't add it")
+            }
+        }
+    }
+
+    func openPlaylist(_ id: String) { onOpenPlaylist(id) }
+    func startParty() { onParty() }
+}
+
+/// SYNK Wrapped as a full-screen story with music: tap the right two thirds for next,
+/// the left third for back, hold to pause, swipe sideways to move.
+struct WrappedStory: View {
+    @StateObject private var model: WrappedStoryModel
+    @GestureState private var pressing = false
+    @State private var pressedAt: Date?
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(data: WrappedData, link: String?, openedCount: Int?, start: WrappedChapter? = nil, avatar: String?,
+         onClose: @escaping () -> Void, onOpenPlaylist: @escaping (String) -> Void,
+         onPlaylistSaved: @escaping (String) -> Void, onParty: @escaping () -> Void) {
+        _model = StateObject(wrappedValue: {
+            let m = WrappedStoryModel(data: data, link: link, openedCount: openedCount, start: start, avatar: avatar)
+            m.onClose = onClose
+            m.onOpenPlaylist = onOpenPlaylist
+            m.onPlaylistSaved = onPlaylistSaved
+            m.onParty = onParty
+            return m
+        }())
+    }
 
     var body: some View {
         ZStack {
-            WrappedPalette.night.ignoresSafeArea()
-            ZStack {
-                WrappedBackdrop(pair: WrappedPalette.pair(index))
-                    .id(index)
-                    .transition(AnyTransition.opacity)
-            }
-            .ignoresSafeArea()
+            WrappedTheme.ground.ignoresSafeArea()
+            WrappedStoryBackdrop(model: model)
             GeometryReader { g in
                 Color.clear
                     .contentShape(Rectangle())
@@ -157,196 +498,201 @@ struct WrappedStory: View {
             }
             .ignoresSafeArea()
             VStack(spacing: 0) {
-                WrappedBars(count: slides.count, index: index, seconds: slide.seconds(data), fraction: waitFraction, clock: clock)
+                WrappedTopBar(model: model, sound: model.sound)
                     .padding(.horizontal, 12)
-                    .padding(.top, 8)
-                    .allowsHitTesting(false)
-                HStack {
-                    Spacer()
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Color.white)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.black.opacity(0.35)))
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityLabel("Close")
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                GeometryReader { g in
-                    ZStack {
-                        content(slide, size: g.size)
-                            .allowsHitTesting(slide.interactive)
-                            .frame(width: g.size.width, height: g.size.height)
-                            .id(index)
-                            .transition(AnyTransition.asymmetric(
-                                insertion: AnyTransition.opacity.combined(with: AnyTransition.offset(y: 16)),
-                                removal: AnyTransition.opacity
-                            ))
-                    }
-                    .frame(width: g.size.width, height: g.size.height)
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 4)
-                .padding(.bottom, 12)
+                    .padding(.top, 6)
+                WrappedSlideArea(model: model)
+                WrappedBottomBar(model: model)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 8)
             }
             .foregroundStyle(Color.white)
         }
         .statusBarHidden(true)
-        .onAppear { clock.reset() }
-        .onDisappear { saveTask?.cancel() }
-        .onChange(of: paused) { _, p in
-            if p { clock.pause() } else { clock.resume() }
-        }
-        .task(id: index) {
+        .onAppear { model.begin() }
+        .onDisappear { model.end() }
+        .onChange(of: pressing) { _, p in model.holding = p }
+        .onChange(of: scenePhase) { _, phase in model.scene(active: phase == .active) }
+        .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 100_000_000)
-                if Task.isCancelled { return }
-                guard let limit = slide.seconds(data) else { continue }
-                if clock.elapsed() >= limit {
-                    next()
-                    return
-                }
+                model.tick()
             }
         }
-    }
-
-    private var waitFraction: Double {
-        if slide == .artistCards, !cards.isEmpty { return Double(min(card + 1, cards.count)) / Double(cards.count) }
-        return 1
-    }
-
-    /// Saves "Your Top Songs {year}", says so, then opens it.
-    private func savePlaylist() {
-        if playlistSave == .saving || playlistSave == .saved { return }
-        playlistSave = .saving
-        let year = data.year
-        saveTask = Task {
-            do {
-                let r = try await API.shared.saveWrappedPlaylist(year: year)
-                if Task.isCancelled { return }
-                playlistSave = .saved
-                await LibraryModel.shared.loadPlaylists()
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                if Task.isCancelled || r.playlistId.isEmpty { return }
-                onOpenPlaylist(r.playlistId)
-            } catch {
-                if Task.isCancelled { return }
-                playlistSave = .failed((error as? APIError)?.message ?? "Couldn't save the playlist")
-            }
-        }
-    }
-
-    // MARK: navigation
-
-    private func next() {
-        guard index < slides.count - 1 else { return }
-        go(index + 1)
-    }
-
-    private func back() {
-        guard index > 0 else {
-            clock.reset()
-            return
-        }
-        go(index - 1)
-    }
-
-    private func go(_ i: Int) {
-        clock.reset()
-        if slides[i] == .artistCards {
-            card = 0
-            flipped = false
-        }
-        withAnimation(.easeInOut(duration: 0.35)) { index = i }
     }
 
     private func pressGesture(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .updating($pressing) { _, state, _ in state = true }
             .onChanged { v in
-                if press?.at != v.startLocation { press = Press(at: v.startLocation, time: v.time) }
+                if pressedAt == nil { pressedAt = v.time }
             }
             .onEnded { v in
-                let held = v.time.timeIntervalSince(press?.time ?? v.time)
-                press = nil
+                let held = v.time.timeIntervalSince(pressedAt ?? v.time)
+                pressedAt = nil
                 let dx = v.translation.width, dy = v.translation.height
                 if abs(dx) > 50 && abs(dx) > abs(dy) {
-                    if dx < 0 { next() } else { back() }
-                } else if held < 0.35 && abs(dx) < 10 && abs(dy) < 10 {
-                    if v.startLocation.x < width / 3 { back() } else { next() }
+                    if dx < 0 { model.next() } else { model.back() }
+                } else if held < 0.3 && abs(dx) < 12 && abs(dy) < 12 {
+                    if v.startLocation.x < width / 3 { model.back() } else { model.next() }
                 }
             }
     }
+}
 
-    // MARK: slides
+private struct WrappedStoryBackdrop: View {
+    @ObservedObject var model: WrappedStoryModel
 
-    @ViewBuilder
-    private func content(_ s: WrappedSlide, size: CGSize) -> some View {
-        switch s {
-        case .intro:
-            WrappedIntroSlide(data: data, size: size)
-        case .firstSong:
-            if let f = data.firstSong { WrappedFirstSongSlide(song: f, year: data.year, size: size) }
-        case .minutes:
-            WrappedMinutesSlide(data: data, clock: clock)
-        case .genres:
-            WrappedGenresSlide(data: data)
-        case .listeningAge:
-            if let a = data.listeningAge { WrappedAgeSlide(age: a, clock: clock) }
-        case .songsIntro:
-            WrappedSongsIntroSlide(data: data)
-        case .song(let i):
-            if data.topSongs.indices.contains(i) { WrappedCountdownSlide(song: data.topSongs[i], size: size) }
-        case .topSong:
-            if let t = data.topSongs.first { WrappedTopSongSlide(song: t, size: size) }
-        case .topSongs:
-            WrappedTopSongsSlide(songs: Array(data.topSongs.prefix(5)), canSave: !data.playlist.isEmpty,
-                                 state: playlistSave, onSave: { savePlaylist() })
-        case .topAlbum:
-            if let a = data.topAlbums.first { WrappedTopAlbumSlide(album: a, size: size) }
-        case .topAlbums:
-            WrappedTopAlbumsSlide(albums: Array(data.topAlbums.prefix(5)))
-        case .artistsIntro:
-            WrappedArtistsIntroSlide(data: data)
-        case .artistCards:
-            WrappedArtistCardsSlide(artists: cards, size: size, tint: WrappedPalette.pair(index).1,
-                                    card: $card, flipped: $flipped, onContinue: { next() })
-        case .topArtist:
-            if let a = data.topArtists.first { WrappedTopArtistSlide(artist: a, size: size) }
-        case .topArtists:
-            WrappedTopArtistsSlide(artists: Array(data.topArtists.prefix(5)))
-        case .timeMachine:
-            WrappedTimeMachineSlide(years: data.pastYears, size: size, clock: clock)
-        case .personality:
-            if let p = data.personality { WrappedPersonalitySlide(personality: p) }
-        case .biggestDay:
-            if let d = data.biggestDay { WrappedBiggestDaySlide(day: d) }
-        case .summary:
-            WrappedSummarySlide(data: data, link: link, pair: WrappedPalette.pair(index))
+    var body: some View {
+        ZStack {
+            WrappedBackground(kind: model.backdrop)
+                .id(model.index)
+                .transition(AnyTransition.opacity)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
+private struct WrappedSlideArea: View {
+    @ObservedObject var model: WrappedStoryModel
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                WrappedSlideView(model: model, slide: model.slide, size: g.size)
+                    .frame(width: g.size.width, height: g.size.height)
+                    .allowsHitTesting(model.slide.interactive)
+                    .id(model.index)
+                    .transition(AnyTransition.asymmetric(
+                        insertion: AnyTransition.opacity.combined(with: AnyTransition.scale(scale: 0.97)),
+                        removal: AnyTransition.opacity
+                    ))
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 8)
+        .environment(\.wrappedInk, model.ink)
+    }
+}
+
+/// One slide's content, also used to draw shared pictures.
+struct WrappedSlideView: View {
+    @ObservedObject var model: WrappedStoryModel
+    let slide: WrappedSlide
+    let size: CGSize
+    @Environment(\.wrappedStill) private var still
+
+    var body: some View {
+        let d = model.data
+        let step = still ? 9 : model.step
+        switch slide {
+        case .intro: WrappedIntroSlide(name: d.displayName, step: step, size: size)
+        case .opened: WrappedOpenedSlide(count: model.openedCount ?? 0, step: step, size: size)
+        case .firstSong: WrappedFirstSongSlide(data: d, step: step, size: size)
+        case .minutesIntro: WrappedPairSlide(title: "You listened to a lot this year", then: "We kept a tally.", step: step)
+        case .minutes: WrappedMinutesSlide(minutes: d.minutes, clock: model.clock)
+        case .ageIntro: WrappedPairSlide(title: "How old are you really?", then: "Like, deep inside your eardrums?", step: step)
+        case .listeningAge: WrappedListeningAgeSlide(age: d.listeningAge, step: step)
+        case .genresIntro:
+            WrappedPairSlide(title: "You jumped between \(WrappedFormat.n(d.genreCount)) genres", then: "Your ears must be tired.", step: step)
+        case .genres: WrappedGenresSlide(model: model, step: step)
+        case .soundIntro: WrappedSoundIntroSlide(step: step, size: size)
+        case .soundStatus: WrappedSoundStatusSlide(status: d.soundStatus, step: step, size: size)
+        default: EmptyView()
         }
     }
 }
 
 // MARK: chrome
 
-/// One bar per slide; the current one fills over the slide's time.
-private struct WrappedBars: View {
-    let count: Int
-    let index: Int
-    let seconds: Double?
-    let fraction: Double
-    let clock: StoryClock
+private struct WrappedTopBar: View {
+    @ObservedObject var model: WrappedStoryModel
+    @ObservedObject var sound: WrappedSound
 
     var body: some View {
+        VStack(spacing: 8) {
+            WrappedProgressBars(model: model)
+                .allowsHitTesting(false)
+            HStack(spacing: 8) {
+                Button { model.close() } label: {
+                    SynkIcon(SynkIcons.arrowLeft, size: 22, tint: Color.white, stroke: 2)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Close")
+                Spacer(minLength: 0)
+                WrappedNowPlaying(song: sound.song)
+                    .allowsHitTesting(false)
+                Spacer(minLength: 0)
+                Button { sound.toggleMute() } label: {
+                    Image(systemName: sound.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel(sound.muted ? "Unmute" : "Mute")
+            }
+        }
+    }
+}
+
+/// The song playing: its name in bold, then the artist lighter.
+private struct WrappedNowPlaying: View {
+    let song: WrappedSongRef?
+
+    var body: some View {
+        ZStack {
+            if let s = song, !s.name.isEmpty {
+                HStack(spacing: 5) {
+                    Text(s.name).font(sans: 13, 700).lineLimit(1).layoutPriority(1)
+                    if !s.artist.isEmpty {
+                        Text(s.artist).font(sans: 13, 400).foregroundStyle(Color.white.opacity(0.75)).lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 32)
+                .background(Capsule().fill(Color.black.opacity(0.38)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                .id(s.key)
+                .transition(AnyTransition.opacity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: 250)
+        .animation(.easeInOut(duration: 0.3), value: song?.key)
+    }
+}
+
+/// One bar per slide; the current one fills over the slide's time.
+private struct WrappedProgressBars: View {
+    @ObservedObject var model: WrappedStoryModel
+
+    var body: some View {
+        let count = model.slides.count
+        let index = model.index
+        let seconds = model.slide.seconds
+        let lead = model.lead
+        let fixed = model.waitFraction
+        let clock = model.clock
         TimelineView(.animation) { ctx in
-            let f: Double = seconds.map { min(1, clock.elapsed(at: ctx.date) / max(0.1, $0)) } ?? fraction
-            HStack(spacing: 4) {
-                ForEach(0..<count, id: \.self) { i in
-                    WrappedBarSegment(fill: i < index ? 1 : (i == index ? f : 0))
+            let f: Double = seconds.map { max(0, min(1, (clock.elapsed(at: ctx.date) - lead) / max(0.1, $0))) } ?? fixed
+            Canvas { g, size in
+                let gap: CGFloat = 2
+                let w = max(1, (size.width - gap * CGFloat(count - 1)) / CGFloat(max(1, count)))
+                for i in 0..<count {
+                    let x = CGFloat(i) * (w + gap)
+                    let track = Path(roundedRect: CGRect(x: x, y: 0, width: w, height: size.height), cornerRadius: size.height / 2)
+                    g.fill(track, with: .color(Color.white.opacity(0.3)))
+                    let fill = i < index ? 1 : (i == index ? f : 0)
+                    if fill > 0 {
+                        let bar = Path(roundedRect: CGRect(x: x, y: 0, width: w * CGFloat(fill), height: size.height), cornerRadius: size.height / 2)
+                        g.fill(bar, with: .color(Color.white))
+                    }
                 }
             }
         }
@@ -354,70 +700,27 @@ private struct WrappedBars: View {
     }
 }
 
-private struct WrappedBarSegment: View {
-    let fill: Double
+private struct WrappedBottomBar: View {
+    @ObservedObject var model: WrappedStoryModel
 
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.28))
-                Capsule().fill(Color.white).frame(width: g.size.width * CGFloat(max(0, min(1, fill))))
-            }
-        }
-    }
-}
-
-/// A few large angular shapes in the slide's colour pair on a near-black ground.
-struct WrappedBackdrop: View {
-    let pair: (Color, Color)
-    var still = false
-
-    private static let topA = [CGPoint(x: -10, y: -10), CGPoint(x: 70, y: -10), CGPoint(x: 48, y: 34), CGPoint(x: 18, y: 20), CGPoint(x: 34, y: 60), CGPoint(x: -10, y: 44)]
-    private static let topB = [CGPoint(x: 40, y: -10), CGPoint(x: 110, y: -10), CGPoint(x: 110, y: 30), CGPoint(x: 74, y: 44), CGPoint(x: 52, y: 14)]
-    private static let topC = [CGPoint(x: -10, y: 30), CGPoint(x: 26, y: 42), CGPoint(x: 4, y: 74)]
-    private static let bottomA = [CGPoint(x: 110, y: 190), CGPoint(x: 30, y: 190), CGPoint(x: 54, y: 146), CGPoint(x: 84, y: 160), CGPoint(x: 66, y: 120), CGPoint(x: 110, y: 138)]
-    private static let bottomB = [CGPoint(x: 60, y: 190), CGPoint(x: -10, y: 190), CGPoint(x: -10, y: 150), CGPoint(x: 28, y: 136), CGPoint(x: 50, y: 168)]
-    private static let bottomC = [CGPoint(x: 110, y: 148), CGPoint(x: 74, y: 136), CGPoint(x: 96, y: 106)]
-
-    var body: some View {
-        if still {
-            shapes(top: 0, bottom: 0)
-        } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: false)) { ctx in
-                let t = ctx.date.timeIntervalSinceReferenceDate
-                shapes(top: CGFloat(-4 * (0.5 - 0.5 * cos(t * 2 * Double.pi / 9))),
-                       bottom: CGFloat(4 * (0.5 - 0.5 * cos(t * 2 * Double.pi / 11))))
-            }
-        }
-    }
-
-    private func shapes(top: CGFloat, bottom: CGFloat) -> some View {
         ZStack {
-            WrappedPoly(points: Self.topA, lift: top).fill(pair.0)
-            WrappedPoly(points: Self.topB, lift: top).fill(pair.1.opacity(0.85))
-            WrappedPoly(points: Self.topC, lift: top).fill(pair.0.opacity(0.55))
-            WrappedPoly(points: Self.bottomA, lift: bottom).fill(pair.1)
-            WrappedPoly(points: Self.bottomB, lift: bottom).fill(pair.0.opacity(0.85))
-            WrappedPoly(points: Self.bottomC, lift: bottom).fill(pair.1.opacity(0.55))
+            HStack {
+                if model.slide.nextButton {
+                    Button { model.next() } label: {
+                        SynkIcon(SynkIcons.arrowLeft, size: 22, tint: Color.white, stroke: 2)
+                            .rotationEffect(.degrees(180))
+                            .frame(width: 52, height: 52)
+                            .background(Circle().fill(Color.white.opacity(0.14)))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("Next")
+                }
+                Spacer(minLength: 0)
+            }
         }
-    }
-}
-
-/// A polygon in a 100 x 180 box that fills the frame like an SVG slice.
-struct WrappedPoly: Shape {
-    let points: [CGPoint]
-    var lift: CGFloat = 0
-
-    func path(in rect: CGRect) -> Path {
-        let s = max(rect.width / 100, rect.height / 180)
-        let ox = rect.midX - 50 * s
-        let oy = rect.midY - 90 * s
-        var p = Path()
-        for (i, pt) in points.enumerated() {
-            let q = CGPoint(x: ox + pt.x * s, y: oy + (pt.y + lift) * s)
-            if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
-        }
-        p.closeSubpath()
-        return p
+        .frame(height: 60)
     }
 }
