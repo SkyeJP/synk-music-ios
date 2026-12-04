@@ -22,6 +22,17 @@ enum WrappedSlide: Hashable {
         if d.listeningAge != nil { s += [.ageIntro, .listeningAge] }
         if !d.topGenres.isEmpty { s += [.genresIntro, .genres] }
         if d.soundStatus != nil { s += [.soundIntro, .soundStatus] }
+        if !d.topSongs.isEmpty {
+            s.append(.songsIntro)
+            if d.topSongs.count >= 3 { s.append(.song(2)) }
+            if d.topSongs.count >= 2 { s.append(.song(1)) }
+            s.append(.song(0))
+            if d.topSongs.count >= 2 { s.append(.topSongs) }
+        }
+        if !d.playlist.isEmpty { s.append(.playlist) }
+        if d.playlistCount >= 1, !d.topPlaylists.isEmpty { s += [.playlistsIntro, .topPlaylists] }
+        if !d.topAlbums.isEmpty { s += [.albumsIntro, .albumCrate] }
+        if d.topAlbums.count >= 2 { s.append(.topAlbums) }
         return s
     }
 
@@ -600,6 +611,19 @@ struct WrappedSlideView: View {
         case .genres: WrappedGenresSlide(model: model, step: step)
         case .soundIntro: WrappedSoundIntroSlide(step: step, size: size)
         case .soundStatus: WrappedSoundStatusSlide(status: d.soundStatus, step: step, size: size)
+        case .songsIntro:
+            WrappedPairSlide(title: "\(WrappedFormat.n(max(d.uniqueTracks, d.topSongs.count))) songs kept you company",
+                             then: "But one rose above them all. Cue the countdown.", step: step)
+        case .song(let i):
+            if let s = d.topSongs[wrappedSafe: i] { WrappedCountdownSlide(song: s, step: step) }
+        case .topSongs: WrappedTopSongsSlide(songs: d.topSongs)
+        case .playlist: WrappedPlaylistSlide(model: model, step: step, size: size)
+        case .playlistsIntro:
+            WrappedPairSlide(title: "Speaking of playlists, you listened to \(WrappedFormat.n(d.playlistCount)) of them", then: "", step: step)
+        case .topPlaylists: WrappedTopPlaylistsSlide(model: model, step: step, size: size)
+        case .albumsIntro: WrappedAlbumsIntroSlide(data: d, step: step, size: size)
+        case .albumCrate: WrappedAlbumCrateSlide(model: model, size: size)
+        case .topAlbums: WrappedTopAlbumsSlide(albums: d.topAlbums, step: step, size: size)
         default: EmptyView()
         }
     }
