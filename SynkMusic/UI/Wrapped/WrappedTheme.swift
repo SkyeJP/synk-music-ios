@@ -28,7 +28,7 @@ enum WrappedTheme: CaseIterable {
     }
 
     static let ground = Color(hex: 0x121212)
-    static let lime = Color(hex: 0xC6FF3D)
+    static let neon = Color(hex: 0xC6FF3D)
 }
 
 private struct WrappedStillKey: EnvironmentKey { static let defaultValue = false }

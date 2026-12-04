@@ -511,6 +511,9 @@ enum WrappedFormat {
 
     static func n(_ v: Int) -> String { numbers.string(from: NSNumber(value: v)) ?? String(v) }
 
+    /// "828 songs", or "1 song".
+    static func count(_ v: Int, _ one: String, _ many: String) -> String { v == 1 ? "1 \(one)" : "\(n(v)) \(many)" }
+
     /// 9.4 as "9.4", 3.0 as "3".
     static func ratio(_ v: Double) -> String { decimals.string(from: NSNumber(value: v)) ?? String(v) }
 

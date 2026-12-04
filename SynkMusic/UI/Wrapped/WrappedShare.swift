@@ -37,7 +37,9 @@ enum WrappedShare {
         let d = m.data
         switch s {
         case .firstSong: return [d.firstSong?.song.cover ?? ""] + d.topSongs.prefix(2).map { $0.cover }
-        case .song(let i): return [d.topSongs[wrappedSafe: i]?.cover ?? ""]
+        case .song(let i):
+            let c = d.topSongs[wrappedSafe: i]?.cover ?? ""
+            return [c, Covers.large(c)]
         case .topSongs: return d.topSongs.prefix(5).map { $0.cover }
         case .topPlaylists: return d.topPlaylists.prefix(4).map { $0.cover }
         case .topAlbums: return d.topAlbums.prefix(5).map { $0.cover }

@@ -261,7 +261,7 @@ struct WrappedAlbumsIntroSlide: View {
         let side = min(size.width * 0.42, size.height * 0.24)
         WrappedColumn(spacing: 0) {
             WrappedSleeveStack(covers: data.topAlbums.prefix(4).map { $0.cover }, side: side)
-            Text(verbatim: "You played \(n(data.albumCount)) albums")
+            Text(verbatim: "You played \(WrappedFormat.count(data.albumCount, "album", "albums"))")
                 .wrappedHeadline(40)
                 .padding(.top, 24)
                 .wrappedIn(0.3, y: 20)

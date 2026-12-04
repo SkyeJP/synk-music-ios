@@ -139,7 +139,7 @@ private struct WrappedPartyCard: View {
                 Text("Play Wrapped Party")
                     .font(display: 24, 800)
                     .tracking(-0.8)
-                    .foregroundStyle(WrappedTheme.lime)
+                    .foregroundStyle(WrappedTheme.neon)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(verbatim: "Compare your \(year) listening with friends.")

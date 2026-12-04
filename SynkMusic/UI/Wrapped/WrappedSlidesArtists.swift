@@ -148,7 +148,7 @@ private struct WrappedCardStat: View {
                 .foregroundStyle(Color.white.opacity(0.6))
             Text(verbatim: value)
                 .font(display: width * 0.075, 800)
-                .foregroundStyle(WrappedTheme.lime)
+                .foregroundStyle(WrappedTheme.neon)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }

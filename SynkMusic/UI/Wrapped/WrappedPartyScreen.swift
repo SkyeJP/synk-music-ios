@@ -272,7 +272,7 @@ private struct WrappedPartyLobby: View {
             Text(verbatim: party.code)
                 .font(display: 60, 800)
                 .tracking(8)
-                .foregroundStyle(WrappedTheme.lime)
+                .foregroundStyle(WrappedTheme.neon)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .textSelection(.enabled)
@@ -392,7 +392,7 @@ private struct WrappedPartyRoundCard: View {
                         Text(verbatim: "\(Int((p * 100).rounded()))%")
                             .monospacedDigit()
                             .font(display: 96, 800)
-                            .foregroundStyle(WrappedTheme.lime)
+                            .foregroundStyle(WrappedTheme.neon)
                             .lineLimit(1)
                         Text("calculating").wrappedCopy(16, weight: 700)
                     }
@@ -435,7 +435,7 @@ private struct WrappedPartyBars: View {
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Color.white.opacity(0.14))
                                 Capsule()
-                                    .fill(win ? WrappedTheme.lime : Color.white.opacity(0.75))
+                                    .fill(win ? WrappedTheme.neon : Color.white.opacity(0.75))
                                     .frame(width: g.size.width * CGFloat(grown ? max(0.02, r.value / top) : 0))
                             }
                         }
@@ -476,9 +476,9 @@ private struct WrappedPartyResults: View {
             Text("And the winner is").wrappedCopy(20, weight: 700).padding(.top, 20).wrappedIn(0)
             if let w = standings.first {
                 ZStack {
-                    WrappedSparkles(tint: WrappedTheme.lime).frame(width: 220, height: 200)
+                    WrappedSparkles(tint: WrappedTheme.neon).frame(width: 220, height: 200)
                     WrappedAvatar(name: w.0.name, url: w.0.avatar, size: 132)
-                        .shadow(color: WrappedTheme.lime.opacity(0.5), radius: 30)
+                        .shadow(color: WrappedTheme.neon.opacity(0.5), radius: 30)
                 }
                 .padding(.top, 10)
                 .wrappedIn(0.2, y: 0, scale: 0.5)

@@ -540,7 +540,7 @@ struct WrappedStory: View {
         .onAppear { model.begin() }
         .onDisappear { model.end() }
         .onChange(of: pressing) { _, p in model.holding = p }
-        .onChange(of: scenePhase) { _, phase in model.scene(active: phase == .active) }
+        .onChange(of: scenePhase) { _, phase in model.scene(active: phase != .background) }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 100_000_000)
@@ -613,8 +613,29 @@ struct WrappedSlideView: View {
     @Environment(\.wrappedStill) private var still
 
     var body: some View {
-        let d = model.data
         let step = still ? 9 : model.step
+        switch slide {
+        case .intro, .opened, .firstSong, .minutesIntro, .minutes, .ageIntro, .listeningAge, .genresIntro, .genres, .soundIntro, .soundStatus:
+            WrappedOpeningGroup(model: model, slide: slide, step: step, size: size)
+        case .songsIntro, .song, .topSongs, .playlist, .playlistsIntro, .topPlaylists, .albumsIntro, .albumCrate, .topAlbums:
+            WrappedSongsGroup(model: model, slide: slide, step: step, size: size)
+        case .placeIntro, .place, .artistsIntro, .cardPack, .artistCards, .topArtist, .topArtists:
+            WrappedMiddleGroup(model: model, slide: slide, step: step, size: size)
+        case .twinIntro, .twin, .twinConnected, .twinPick, .timeMachineIntro, .year, .end, .summary, .party:
+            WrappedClosingGroup(model: model, slide: slide, step: step, size: size)
+        }
+    }
+}
+
+private struct WrappedOpeningGroup: View {
+    @ObservedObject var model: WrappedStoryModel
+    let slide: WrappedSlide
+    let step: Int
+    let size: CGSize
+
+    var body: some View {
+        let d = model.data
+        let genres = "You jumped between \(WrappedFormat.count(d.genreCount, "genre", "genres"))"
         switch slide {
         case .intro: WrappedIntroSlide(name: d.displayName, step: step, size: size)
         case .opened: WrappedOpenedSlide(count: model.openedCount ?? 0, step: step, size: size)
@@ -623,34 +644,76 @@ struct WrappedSlideView: View {
         case .minutes: WrappedMinutesSlide(minutes: d.minutes, clock: model.clock)
         case .ageIntro: WrappedPairSlide(title: "How old are you really?", then: "Like, deep inside your eardrums?", step: step)
         case .listeningAge: WrappedListeningAgeSlide(age: d.listeningAge, step: step)
-        case .genresIntro:
-            WrappedPairSlide(title: "You jumped between \(WrappedFormat.n(d.genreCount)) genres", then: "Your ears must be tired.", step: step)
+        case .genresIntro: WrappedPairSlide(title: genres, then: "Your ears must be tired.", step: step)
         case .genres: WrappedGenresSlide(model: model, step: step)
         case .soundIntro: WrappedSoundIntroSlide(step: step, size: size)
         case .soundStatus: WrappedSoundStatusSlide(status: d.soundStatus, step: step, size: size)
-        case .songsIntro:
-            WrappedPairSlide(title: "\(WrappedFormat.n(max(d.uniqueTracks, d.topSongs.count))) songs kept you company",
-                             then: "But one rose above them all. Cue the countdown.", step: step)
+        default: EmptyView()
+        }
+    }
+}
+
+private struct WrappedSongsGroup: View {
+    @ObservedObject var model: WrappedStoryModel
+    let slide: WrappedSlide
+    let step: Int
+    let size: CGSize
+
+    var body: some View {
+        let d = model.data
+        let songs = "\(WrappedFormat.count(max(d.uniqueTracks, d.topSongs.count), "song", "songs")) kept you company"
+        let lists = "Speaking of playlists, you listened to \(WrappedFormat.n(d.playlistCount)) of them"
+        switch slide {
+        case .songsIntro: WrappedPairSlide(title: songs, then: "But one rose above them all. Cue the countdown.", step: step)
         case .song(let i):
             if let s = d.topSongs[wrappedSafe: i] { WrappedCountdownSlide(song: s, step: step) }
         case .topSongs: WrappedTopSongsSlide(songs: d.topSongs)
         case .playlist: WrappedPlaylistSlide(model: model, step: step, size: size)
-        case .playlistsIntro:
-            WrappedPairSlide(title: "Speaking of playlists, you listened to \(WrappedFormat.n(d.playlistCount)) of them", then: "", step: step)
+        case .playlistsIntro: WrappedPairSlide(title: lists, then: "", step: step)
         case .topPlaylists: WrappedTopPlaylistsSlide(model: model, step: step, size: size)
         case .albumsIntro: WrappedAlbumsIntroSlide(data: d, step: step, size: size)
         case .albumCrate: WrappedAlbumCrateSlide(model: model, size: size)
         case .topAlbums: WrappedTopAlbumsSlide(albums: d.topAlbums, step: step, size: size)
+        default: EmptyView()
+        }
+    }
+}
+
+private struct WrappedMiddleGroup: View {
+    @ObservedObject var model: WrappedStoryModel
+    let slide: WrappedSlide
+    let step: Int
+    let size: CGSize
+
+    var body: some View {
+        let d = model.data
+        let artists = "You listened to \(WrappedFormat.count(max(d.uniqueArtists, d.topArtists.count), "artist", "artists"))"
+        let sealed = "Your top \(min(5, d.topArtists.count)) are sealed inside."
+        switch slide {
         case .placeIntro: WrappedPlaceIntroSlide(step: step, size: size)
         case .place: WrappedPlaceSlide(model: model, step: step)
-        case .artistsIntro:
-            WrappedPairSlide(title: "You listened to \(WrappedFormat.n(max(d.uniqueArtists, d.topArtists.count))) artists",
-                             then: "Your top \(min(5, d.topArtists.count)) are sealed inside.", step: step)
+        case .artistsIntro: WrappedPairSlide(title: artists, then: sealed, step: step)
         case .cardPack: WrappedCardPackSlide(model: model, size: size)
         case .artistCards: WrappedArtistCardsSlide(model: model, size: size)
         case .topArtist:
             if let a = d.topArtists.first { WrappedTopArtistSlide(artist: a, year: d.year, size: size) }
         case .topArtists: WrappedTopArtistsSlide(artists: d.topArtists, year: d.year, size: size)
+        default: EmptyView()
+        }
+    }
+}
+
+private struct WrappedClosingGroup: View {
+    @ObservedObject var model: WrappedStoryModel
+    let slide: WrappedSlide
+    let step: Int
+    let size: CGSize
+
+    var body: some View {
+        let d = model.data
+        let first = d.pastYears.first.map { String($0.year) } ?? "the past"
+        let machine = "We built you a time machine. See you in \(first)."
+        switch slide {
         case .twinIntro: WrappedPairSlide(title: "Don't freak out, but you have a twin", then: "Sonically speaking.", step: step)
         case .twin:
             if let t = d.twin { WrappedTwinSlide(twin: t, size: size) }
@@ -658,10 +721,7 @@ struct WrappedSlideView: View {
             if let t = d.twin { WrappedTwinConnectedSlide(twin: t, step: step) }
         case .twinPick:
             if let p = d.twin?.pick { WrappedTwinPickSlide(model: model, pick: p, step: step, size: size) }
-        case .timeMachineIntro:
-            WrappedPairSlide(title: "Oh, and one more thing",
-                             then: "We built you a time machine. See you in \(d.pastYears.first.map { String($0.year) } ?? "the past").",
-                             step: step)
+        case .timeMachineIntro: WrappedPairSlide(title: "Oh, and one more thing", then: machine, step: step)
         case .year(let i): WrappedYearSlide(model: model, index: i, size: size)
         case .end: WrappedEndSlide(year: d.year, step: step)
         case .summary: WrappedSummarySlide(model: model, size: size)
