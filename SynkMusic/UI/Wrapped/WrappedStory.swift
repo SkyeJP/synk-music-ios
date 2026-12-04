@@ -292,7 +292,7 @@ struct WrappedStory: View {
         case .biggestDay:
             if let d = data.biggestDay { WrappedBiggestDaySlide(day: d) }
         case .summary:
-            WrappedSummarySlide(data: data)
+            WrappedSummarySlide(data: data, link: link, pair: WrappedPalette.pair(index))
         }
     }
 }

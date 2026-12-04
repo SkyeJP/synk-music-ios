@@ -1,15 +1,42 @@
 import SwiftUI
 import UIKit
 
-/// The last slide: the year on one card. It stays until the story is closed.
+/// The last slide: the year on one card, saved as a picture or shared as a link.
+/// It stays until the story is closed.
 struct WrappedSummarySlide: View {
     let data: WrappedData
+    let link: String?
+    let pair: (Color, Color)
 
     var body: some View {
         VStack(spacing: 0) {
             WrappedSummaryCard(data: data)
                 .allowsHitTesting(false)
                 .wrappedReveal(0.05, y: 24)
+            HStack(spacing: 10) {
+                Button { saveImage() } label: {
+                    Text("Save image")
+                        .font(sans: 15, 700)
+                        .foregroundStyle(Color.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(PressStyle())
+                if let url = shareURL {
+                    ShareLink(item: url) {
+                        Text("Share link")
+                            .font(sans: 15, 700)
+                            .foregroundStyle(Color.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(Capsule().fill(Color.white.opacity(0.16)))
+                    }
+                    .buttonStyle(PressStyle())
+                }
+            }
+            .padding(.top, 16)
+            .wrappedReveal(0.3)
             if data.sources.lastfmPlays > 0 {
                 Text("Includes your Last.fm scrobbles from before you joined SYNK.")
                     .font(sans: 12, 500)
@@ -20,6 +47,57 @@ struct WrappedSummarySlide: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var shareURL: URL? { link.flatMap { URL(string: $0) } }
+
+    private func saveImage() {
+        guard let image = WrappedShareImage.render(data, pair: pair) else { return }
+        WrappedShareImage.present(image)
+    }
+}
+
+/// The summary card on the slide's shapes, drawn at 360 x 640 points and
+/// rendered at 3x for a 1080 x 1920 picture.
+struct WrappedShareImage: View {
+    let data: WrappedData
+    let pair: (Color, Color)
+
+    var body: some View {
+        ZStack {
+            WrappedPalette.night
+            WrappedBackdrop(pair: pair, still: true)
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                WrappedSummaryCard(data: data)
+                Spacer(minLength: 0)
+                Text("synkmusic.co.uk")
+                    .font(sans: 13, 600)
+                    .foregroundStyle(Color.white.opacity(0.6))
+                    .padding(.bottom, 26)
+            }
+            .padding(.horizontal, 24)
+        }
+        .frame(width: 360, height: 640)
+    }
+
+    @MainActor
+    static func render(_ data: WrappedData, pair: (Color, Color)) -> UIImage? {
+        let renderer = ImageRenderer(content: WrappedShareImage(data: data, pair: pair))
+        renderer.proposedSize = ProposedViewSize(width: 360, height: 640)
+        renderer.scale = 3
+        renderer.isOpaque = true
+        return renderer.uiImage
+    }
+
+    /// The share sheet over whatever is on top, with Save Image among its actions.
+    @MainActor
+    static func present(_ image: UIImage) {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        guard var top = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController else { return }
+        while let p = top.presentedViewController { top = p }
+        top.present(UIActivityViewController(activityItems: [image], applicationActivities: nil), animated: true)
     }
 }
 
