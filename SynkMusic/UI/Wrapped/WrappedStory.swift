@@ -33,6 +33,7 @@ enum WrappedSlide: Hashable {
         if d.playlistCount >= 1, !d.topPlaylists.isEmpty { s += [.playlistsIntro, .topPlaylists] }
         if !d.topAlbums.isEmpty { s += [.albumsIntro, .albumCrate] }
         if d.topAlbums.count >= 2 { s.append(.topAlbums) }
+        if d.listeningPlace != nil { s += [.placeIntro, .place] }
         return s
     }
 
@@ -305,11 +306,12 @@ final class WrappedStoryModel: ObservableObject {
         switch slide {
         case .song(let i): return .cover(data.topSongs[wrappedSafe: i]?.cover ?? "")
         case .timeMachineIntro: return .swirl(slide.theme)
+        case .place: return .scene(data.listeningPlace?.kind ?? "")
         default: return .ripple(slide.theme)
         }
     }
 
-    var ink: Color { slide.isCover ? Color.white : slide.theme.headline }
+    var ink: Color { slide.isCover || slide == .place ? Color.white : slide.theme.headline }
 
     /// How full the current bar is on slides that wait for the user.
     var waitFraction: Double {
@@ -624,6 +626,8 @@ struct WrappedSlideView: View {
         case .albumsIntro: WrappedAlbumsIntroSlide(data: d, step: step, size: size)
         case .albumCrate: WrappedAlbumCrateSlide(model: model, size: size)
         case .topAlbums: WrappedTopAlbumsSlide(albums: d.topAlbums, step: step, size: size)
+        case .placeIntro: WrappedPlaceIntroSlide(step: step, size: size)
+        case .place: WrappedPlaceSlide(model: model, step: step)
         default: EmptyView()
         }
     }

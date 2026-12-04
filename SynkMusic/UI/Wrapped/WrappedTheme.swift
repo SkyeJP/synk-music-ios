@@ -47,6 +47,7 @@ enum WrappedBackdropKind: Equatable {
     case ripple(WrappedTheme)
     case swirl(WrappedTheme)
     case cover(String)
+    case scene(String)
 }
 
 /// Near-black ground with soft neon shapes, or a full-bleed cover.
@@ -60,6 +61,7 @@ struct WrappedBackground: View {
             case .ripple(let t): WrappedRipples(theme: t)
             case .swirl(let t): WrappedSwirl(theme: t)
             case .cover(let url): WrappedCoverBackground(url: url)
+            case .scene(let kind): WrappedScene(kind: kind)
             }
         }
         .clipped()
