@@ -34,6 +34,8 @@ enum WrappedSlide: Hashable {
         if !d.topAlbums.isEmpty { s += [.albumsIntro, .albumCrate] }
         if d.topAlbums.count >= 2 { s.append(.topAlbums) }
         if d.listeningPlace != nil { s += [.placeIntro, .place] }
+        if !d.topArtists.isEmpty { s += [.artistsIntro, .cardPack, .artistCards, .topArtist] }
+        if d.topArtists.count >= 2 { s.append(.topArtists) }
         return s
     }
 
@@ -628,6 +630,14 @@ struct WrappedSlideView: View {
         case .topAlbums: WrappedTopAlbumsSlide(albums: d.topAlbums, step: step, size: size)
         case .placeIntro: WrappedPlaceIntroSlide(step: step, size: size)
         case .place: WrappedPlaceSlide(model: model, step: step)
+        case .artistsIntro:
+            WrappedPairSlide(title: "You listened to \(WrappedFormat.n(max(d.uniqueArtists, d.topArtists.count))) artists",
+                             then: "Your top \(min(5, d.topArtists.count)) are sealed inside.", step: step)
+        case .cardPack: WrappedCardPackSlide(model: model, size: size)
+        case .artistCards: WrappedArtistCardsSlide(model: model, size: size)
+        case .topArtist:
+            if let a = d.topArtists.first { WrappedTopArtistSlide(artist: a, year: d.year, size: size) }
+        case .topArtists: WrappedTopArtistsSlide(artists: d.topArtists, year: d.year, size: size)
         default: EmptyView()
         }
     }
