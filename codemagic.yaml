@@ -112,11 +112,14 @@ workflows:
             mkdir -p ~/.ssh
             printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/mirror_key
             chmod 600 ~/.ssh/mirror_key
-            SSH_OPTS="-i $HOME/.ssh/mirror_key -o StrictHostKeyChecking=accept-new -o BatchMode=yes"
+            # One SSH connection for every step: the mirror's firewall refuses a sixth new
+            # SSH connection from the same address within 30 seconds.
+            SSH_OPTS="-i $HOME/.ssh/mirror_key -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ControlMaster=auto -o ControlPath=$HOME/.ssh/mirror-%C -o ControlPersist=120"
             REMOTE="$MIRROR_USER@$MIRROR_HOST"
 
-            # Keep the versions already listed, newest first.
-            curl -fsS "$MIRROR_URL/source.json" -o old-source.json || echo '{}' > old-source.json
+            # Keep the versions already listed, newest first. Read over SSH, since
+            # Cloudflare can challenge build machines on the public URL.
+            ssh $SSH_OPTS "$REMOTE" "cat '$MIRROR_PATH/source.json'" > old-source.json 2>/dev/null || echo '{}' > old-source.json
 
             python3 - "$BUNDLE_ID" "$VERSION" "$DATE" "$SIZE" "$MIRROR_URL/$VERSIONED" "$MIN_OS" "$MIRROR_URL" <<'PY'
             import json, sys
@@ -170,5 +173,6 @@ workflows:
             # Write the manifest last, then swap it in, so the feed never points at a missing file.
             scp $SSH_OPTS source.json "$REMOTE:$MIRROR_PATH/source.json.new"
             ssh $SSH_OPTS "$REMOTE" "mv '$MIRROR_PATH/source.json.new' '$MIRROR_PATH/source.json'"
+            ssh $SSH_OPTS -O exit "$REMOTE" 2>/dev/null || true
             echo "Source: $MIRROR_URL/source.json"
             echo "Latest IPA: $MIRROR_URL/$IPA_NAME"
