@@ -314,16 +314,19 @@ final class WrappedStoryModel: ObservableObject {
     var lead: Double { Double(slide.steps) * WrappedStoryModel.thenDelay }
     var theme: WrappedTheme { slide.theme }
 
-    var backdrop: WrappedBackdropKind {
-        switch slide {
+    var backdrop: WrappedBackdropKind { backdrop(for: slide) }
+    var ink: Color { ink(for: slide) }
+
+    func backdrop(for s: WrappedSlide) -> WrappedBackdropKind {
+        switch s {
         case .song(let i): return .cover(data.topSongs[wrappedSafe: i]?.cover ?? "")
-        case .timeMachineIntro: return .swirl(slide.theme)
+        case .timeMachineIntro: return .swirl(s.theme)
         case .place: return .scene(data.listeningPlace?.kind ?? "")
-        default: return .ripple(slide.theme)
+        default: return .ripple(s.theme)
         }
     }
 
-    var ink: Color { slide.isCover || slide == .place ? Color.white : slide.theme.headline }
+    func ink(for s: WrappedSlide) -> Color { s.isCover || s == .place ? Color.white : s.theme.headline }
 
     /// How full the current bar is on slides that wait for the user.
     var waitFraction: Double {
@@ -767,6 +770,10 @@ private struct WrappedBottomBar: View {
 
     var body: some View {
         ZStack {
+            if model.slide.share {
+                WrappedSharePill(busy: model.sharing) { model.shareSlide() }
+                    .transition(AnyTransition.opacity)
+            }
             HStack {
                 if model.slide.nextButton {
                     Button { model.next() } label: {
@@ -784,5 +791,6 @@ private struct WrappedBottomBar: View {
             }
         }
         .frame(height: 60)
+        .animation(.easeInOut(duration: 0.25), value: model.slide.share)
     }
 }

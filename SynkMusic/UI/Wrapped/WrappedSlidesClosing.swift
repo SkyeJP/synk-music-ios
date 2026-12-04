@@ -175,34 +175,41 @@ private struct WrappedYearChips: View {
     let years: [Int]
     let current: Int
     let pick: (Int) -> Void
+    @Environment(\.wrappedStill) private var still
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Array(years.enumerated()), id: \.offset) { i, y in
-                        Button { pick(i) } label: {
-                            Text(verbatim: String(y))
-                                .font(sans: 15, 700)
-                                .foregroundStyle(i == current ? Color.black : Color.white)
-                                .padding(.horizontal, 16)
-                                .frame(height: 36)
-                                .background(Capsule().fill(i == current ? Color.white : Color.white.opacity(0.14)))
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(i == current ? 0 : 0.22), lineWidth: 1))
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(PressStyle())
-                        .id(i)
-                        .accessibilityAddTraits(i == current ? .isSelected : [])
-                    }
+        if still {
+            HStack(spacing: 6) { chips }
+                .frame(height: 40)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) { chips }
+                        .padding(.horizontal, 2)
                 }
-                .padding(.horizontal, 2)
-                .frame(minWidth: 0)
+                .scrollBounceBehavior(.basedOnSize)
+                .onAppear { proxy.scrollTo(current, anchor: .center) }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .onAppear { proxy.scrollTo(current, anchor: .center) }
+            .frame(height: 40)
         }
-        .frame(height: 40)
+    }
+
+    private var chips: some View {
+        ForEach(Array(years.enumerated()), id: \.offset) { i, y in
+            Button { pick(i) } label: {
+                Text(verbatim: String(y))
+                    .font(sans: 15, 700)
+                    .foregroundStyle(i == current ? Color.black : Color.white)
+                    .padding(.horizontal, 16)
+                    .frame(height: 36)
+                    .background(Capsule().fill(i == current ? Color.white : Color.white.opacity(0.14)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(i == current ? 0 : 0.22), lineWidth: 1))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(PressStyle())
+            .id(i)
+            .accessibilityAddTraits(i == current ? .isSelected : [])
+        }
     }
 }
 
