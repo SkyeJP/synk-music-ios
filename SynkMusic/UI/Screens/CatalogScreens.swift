@@ -283,3 +283,72 @@ struct CatalogAlbumView: View {
         return { navigate(.catalogArtist(a.artistId)) }
     }
 }
+
+// MARK: your requests
+
+extension MusicRequest {
+    /// Songs have no catalogue page of their own.
+    var route: Route? {
+        switch kind {
+        case "artist": return .catalogArtist(catalogId)
+        case "album": return .catalogAlbum(catalogId)
+        default: return nil
+        }
+    }
+}
+
+/// What you asked for and whether it has been added yet.
+struct RequestsView: View {
+    @State private var list: [MusicRequest]?
+    @Environment(\.navigate) private var navigate
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Music you asked for that is not on SYNK yet. It moves to Added once it is in the library.")
+                    .font(sans: 14).foregroundStyle(Theme.fg.opacity(0.55))
+                    .padding(.horizontal, 16).padding(.bottom, 12)
+                if let list {
+                    if list.isEmpty {
+                        Text("Nothing requested yet. Search for anything, and if it is not on SYNK you can request it.")
+                            .font(sans: 15).foregroundStyle(Theme.fg.opacity(0.55)).multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.vertical, 64)
+                    }
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(list.enumerated()), id: \.offset) { _, r in row(r) }
+                    }
+                } else {
+                    Loading()
+                }
+            }
+            .padding(.bottom, 24)
+        }
+        .background(Theme.ink)
+        .navigationTitle("Your Requests")
+        .navigationBarTitleDisplayMode(.large)
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func row(_ r: MusicRequest) -> some View {
+        let added = r.status == "added"
+        return HStack(spacing: 12) {
+            Artwork(url: Catalog.sized(r.cover, 120), radius: 8, round: r.kind == "artist").frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(r.title).font(sans: 16).foregroundStyle(Theme.fg).lineLimit(1)
+                Text(r.subtitle).font(sans: 13).foregroundStyle(Theme.fg.opacity(0.55)).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Text(r.statusLabel).font(sans: 14, added ? 600 : 400).foregroundStyle(added ? Theme.fg : Theme.fg.opacity(0.55))
+        }
+        .padding(.vertical, 7)
+        .padding(.horizontal, 16)
+        .contentShape(Rectangle())
+        .onTapGesture { if let route = r.route { navigate(route) } }
+        .hairline(76)
+    }
+
+    private func load() async {
+        if let l = try? await API.shared.musicRequests() { list = l } else if list == nil && !Task.isCancelled { list = [] }
+    }
+}

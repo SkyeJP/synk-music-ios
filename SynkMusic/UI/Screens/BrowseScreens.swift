@@ -774,6 +774,7 @@ struct LibraryView: View {
                 CategoryRow(icon: SynkIcons.musicNote, label: "Songs") { navigate(.library(.songs)) }
                 CategoryRow(icon: SynkIcons.download, label: "Downloaded") { navigate(.library(.downloaded)) }
                 CategoryRow(icon: SynkIcons.chart, label: "Your Stats") { navigate(.analytics) }
+                CategoryRow(icon: SynkIcons.inbox, label: "Your Requests") { navigate(.requests) }
             }
             .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 0.5) }
             let recent = Array(LibraryModel.albums(lib.songs.reversed()).prefix(12))
