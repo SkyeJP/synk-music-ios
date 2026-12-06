@@ -251,7 +251,7 @@ final class PlayerController: ObservableObject {
 
     private func makeItem(_ t: Track) async -> SynkItem? {
         guard let url = await resolve(t) else { return nil }
-        let asset = AVURLAsset(url: url)
+        let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: API.userAgent])
         // A song's first ALAC play waits for the server to convert all of it. Rather
         // than leave the player silent, use the MP3 for this play; the server keeps
         // converting, so the next play is lossless.

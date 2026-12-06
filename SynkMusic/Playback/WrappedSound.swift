@@ -71,7 +71,7 @@ final class WrappedSound: ObservableObject {
         }
         latest += 1
         incoming?.tearDown()
-        let item = AVPlayerItem(url: url)
+        let item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: API.userAgent]))
         item.preferredForwardBufferDuration = 8
         let player = AVPlayer(playerItem: item)
         player.volume = 0

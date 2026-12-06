@@ -16,14 +16,16 @@ final class API {
     static let site = "https://synkmusic.co.uk"
     static let base = URL(string: "https://synkmusic.co.uk/api/")!
 
+    /// Sent on every request the app makes: SynkiOS and the version from the build.
     static var userAgent: String {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "4.0.0"
-        return "SYNK Music iOS/\(v)"
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        return "SynkiOS/\(v)"
     }
 
     let session: URLSession = {
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 25
+        cfg.httpAdditionalHeaders = ["User-Agent": API.userAgent]
         return URLSession(configuration: cfg)
     }()
 
