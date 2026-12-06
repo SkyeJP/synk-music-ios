@@ -35,6 +35,8 @@ final class API {
         var comps = URLComponents(url: API.base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         let items = query.compactMap { k, v in v.map { URLQueryItem(name: k, value: $0) } }
         if !items.isEmpty { comps.queryItems = items }
+        // URLQueryItem leaves "+" alone and the server reads it as a space ("Florence + the Machine").
+        comps.percentEncodedQuery = comps.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         var req = URLRequest(url: comps.url!)
         req.httpMethod = method
         req.setValue(API.userAgent, forHTTPHeaderField: "User-Agent")
