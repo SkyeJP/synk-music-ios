@@ -398,14 +398,22 @@ final class SearchModel: ObservableObject {
     @Published var submitted = false
     @Published var scope: SearchScope = .top
     @Published var recent: [String] = UserDefaults.standard.stringArray(forKey: "synk.recentSearches") ?? []
+    /// Music that is not on SYNK yet, from the catalogue.
+    @Published var catalog: CatalogResults?
+    @Published var catalogLoading = false
     private(set) var term = ""
     private var job: Task<Void, Never>?
     private var settingQuery = false
+    private var catalogJob: Task<Void, Never>?
+    private var catalogTerm = ""
+    private var catalogAsking = ""
 
     func change(_ q: String) {
+        let picked = settingQuery
         if settingQuery { settingQuery = false } else { submitted = false }
         job?.cancel()
         let t = q.trimmingCharacters(in: .whitespaces)
+        findMissing(t, wait: !picked)
         job = Task {
             try? await Task.sleep(nanoseconds: 250_000_000)
             if Task.isCancelled { return }
@@ -430,10 +438,41 @@ final class SearchModel: ObservableObject {
         if let text, text != query {
             settingQuery = true
             query = text
+        } else {
+            findMissing(query.trimmingCharacters(in: .whitespaces), wait: false)
         }
         submitted = true
         scope = .top
         remember(text ?? query)
+    }
+
+    /// Asks the catalogue once typing has settled, or straight away when the
+    /// search is run: Apple rate limits the server.
+    private func findMissing(_ t: String, wait: Bool) {
+        if t == catalogAsking { return }
+        catalogJob?.cancel()
+        catalogAsking = ""
+        catalogLoading = false
+        if t.count < 2 {
+            catalogTerm = t
+            catalog = nil
+            return
+        }
+        if t == catalogTerm && catalog != nil { return }
+        catalogJob = Task {
+            if wait {
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                if Task.isCancelled { return }
+            }
+            catalogAsking = t
+            catalogLoading = true
+            let r = try? await API.shared.catalogSearch(t)
+            if Task.isCancelled { return }
+            catalogAsking = ""
+            catalogLoading = false
+            catalogTerm = t
+            catalog = r
+        }
     }
 
     /// Names that start with what was typed, to finish the search with one tap.
@@ -559,10 +598,60 @@ struct SearchView: View {
             scopes
             itemRows(model.items(model.scope))
             if model.result?.isEmpty == true { noResults }
+            if model.scope == .top { notOnSynk }
         } else {
             suggestionRows
             itemRows(Array(model.topResults.prefix(8)))
             if model.result?.isEmpty == true { noResults }
+            notOnSynk
+        }
+    }
+
+    /// Catalogue songs, artists and albums the library does not have, with Request.
+    @ViewBuilder private var notOnSynk: some View {
+        let cat = model.catalog
+        let songs = Array((cat?.tracks ?? []).filter { !$0.inLibrary }.prefix(6))
+        let artists = (cat?.artists ?? []).filter { !$0.inLibrary }
+        let albums = Array((cat?.albums ?? []).filter { !$0.inLibrary }.prefix(8))
+        if model.catalogLoading && cat == nil {
+            Text("Looking for music that is not on SYNK yet").font(sans: 14).foregroundStyle(Theme.fg.opacity(0.45))
+                .padding(.horizontal, 16).padding(.top, 24)
+        }
+        if !songs.isEmpty || !artists.isEmpty || !albums.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Not on SYNK Yet").font(sans: 22, 700).tracking(-0.2).foregroundStyle(Theme.fg)
+                    Spacer()
+                    Button { open(.requests) } label: {
+                        Text("Your Requests").font(sans: 15).foregroundStyle(Theme.fg.opacity(0.6))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 4)
+                Text("Request anything here and it gets added to the library.").font(sans: 13).foregroundStyle(Theme.fg.opacity(0.45))
+                    .padding(.horizontal, 16)
+                if !songs.isEmpty {
+                    SectionHead("Songs")
+                    ForEach(Array(songs.enumerated()), id: \.offset) { _, t in CatalogTrackRow(track: t) }
+                }
+                if !artists.isEmpty {
+                    SectionHead("Artists")
+                    Shelf {
+                        ForEach(Array(artists.enumerated()), id: \.offset) { _, a in
+                            ShelfCard(image: Catalog.sized(a.image, 240), title: a.name, subtitle: "Not on SYNK yet", size: 120, round: true) {
+                                open(a.route)
+                            }
+                        }
+                    }
+                }
+                if !albums.isEmpty {
+                    SectionHead("Albums")
+                    ForEach(Array(albums.enumerated()), id: \.offset) { _, a in CatalogReleaseRow(album: a, withArtist: true) }
+                }
+            }
+            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 0.5) }
+            .padding(.top, 24)
+            .environment(\.navigate, { r in open(r) })
         }
     }
 
@@ -774,6 +863,7 @@ struct LibraryView: View {
                 CategoryRow(icon: SynkIcons.musicNote, label: "Songs") { navigate(.library(.songs)) }
                 CategoryRow(icon: SynkIcons.download, label: "Downloaded") { navigate(.library(.downloaded)) }
                 CategoryRow(icon: SynkIcons.chart, label: "Your Stats") { navigate(.analytics) }
+                CategoryRow(icon: SynkIcons.inbox, label: "Your Requests") { navigate(.requests) }
             }
             .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 0.5) }
             let recent = Array(LibraryModel.albums(lib.songs.reversed()).prefix(12))
@@ -1115,6 +1205,8 @@ struct ArtistView: View {
     @State private var artist: Artist?
     @State private var tracks: [Track] = []
     @State private var albums: [Album] = []
+    /// Releases by this artist that the library does not have.
+    @State private var missing: [CatalogAlbum] = []
     @State private var loaded = false
     @Environment(\.navigate) private var navigate
 
@@ -1135,6 +1227,9 @@ struct ArtistView: View {
                             }
                         }
                     }
+                    if !missing.isEmpty {
+                        CatalogReleaseGroups(releases: missing, suffix: " Not on SYNK Yet")
+                    }
                 }
                 .padding(.bottom, 24)
             }
@@ -1152,6 +1247,9 @@ struct ArtistView: View {
             tracks = await ts ?? []
             albums = await als ?? []
             loaded = true
+            if let name = artist?.name, !name.isEmpty, let c = try? await API.shared.catalogArtist(name: name) {
+                missing = c.releases.filter { !$0.inLibrary }
+            }
         }
     }
 
