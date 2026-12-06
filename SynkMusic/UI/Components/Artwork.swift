@@ -18,6 +18,7 @@ actor ImageCache {
         let c = URLSessionConfiguration.default
         c.urlCache = URLCache(memoryCapacity: 32 << 20, diskCapacity: 300 << 20)
         c.requestCachePolicy = .returnCacheDataElseLoad
+        c.httpAdditionalHeaders = ["User-Agent": API.userAgent]
         return URLSession(configuration: c)
     }()
     private static let maxDiskBytes = 400 << 20

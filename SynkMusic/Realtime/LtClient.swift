@@ -63,7 +63,9 @@ final class LtClient: ObservableObject {
     private func open(_ id: String, host: Bool) {
         reconnect?.cancel()
         ws?.cancel(with: .normalClosure, reason: nil)
-        let task = URLSession.shared.webSocketTask(with: LtClient.url)
+        var req = URLRequest(url: LtClient.url)
+        req.setValue(API.userAgent, forHTTPHeaderField: "User-Agent")
+        let task = URLSession.shared.webSocketTask(with: req)
         ws = task
         task.resume()
         let hello: JSON = host

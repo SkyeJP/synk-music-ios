@@ -6,6 +6,7 @@ enum LibraryPage: String, Hashable, CaseIterable {
 
 enum Route: Hashable {
     case album(String), playlist(String), artist(String), artistNamed(String), library(LibraryPage), folder(String)
+    case catalogAlbum(String), catalogArtist(String), requests
     case profile, analytics, settings, equalizer, tuning, downloads, diagnostics
 }
 
@@ -130,6 +131,7 @@ struct AppShell: View {
             root(t)
                 .navigationDestination(for: Route.self) { destination($0) }
         }
+        .overlay(alignment: .bottom) { RequestToast() }
         .environment(\.navigate, { r in paths[t, default: []].append(r) })
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Before iOS 26 the mini player floats above the tab bar as a glass pill.
@@ -163,6 +165,9 @@ struct AppShell: View {
         case .artistNamed(let name): ArtistLookupView(name: name)
         case .library(let p): LibraryPageView(page: p)
         case .folder(let f): FolderView(name: f)
+        case .catalogAlbum(let id): CatalogAlbumView(id: id)
+        case .catalogArtist(let id): CatalogArtistView(id: id)
+        case .requests: RequestsView()
         case .profile: ProfileView()
         case .analytics: AnalyticsView()
         case .settings: SettingsView()
