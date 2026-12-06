@@ -130,6 +130,7 @@ struct AppShell: View {
             root(t)
                 .navigationDestination(for: Route.self) { destination($0) }
         }
+        .overlay(alignment: .bottom) { RequestToast() }
         .environment(\.navigate, { r in paths[t, default: []].append(r) })
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Before iOS 26 the mini player floats above the tab bar as a glass pill.
