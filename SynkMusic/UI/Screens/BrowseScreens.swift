@@ -1115,6 +1115,8 @@ struct ArtistView: View {
     @State private var artist: Artist?
     @State private var tracks: [Track] = []
     @State private var albums: [Album] = []
+    /// Releases by this artist that the library does not have.
+    @State private var missing: [CatalogAlbum] = []
     @State private var loaded = false
     @Environment(\.navigate) private var navigate
 
@@ -1135,6 +1137,9 @@ struct ArtistView: View {
                             }
                         }
                     }
+                    if !missing.isEmpty {
+                        CatalogReleaseGroups(releases: missing, suffix: " Not on SYNK Yet")
+                    }
                 }
                 .padding(.bottom, 24)
             }
@@ -1152,6 +1157,9 @@ struct ArtistView: View {
             tracks = await ts ?? []
             albums = await als ?? []
             loaded = true
+            if let name = artist?.name, !name.isEmpty, let c = try? await API.shared.catalogArtist(name: name) {
+                missing = c.releases.filter { !$0.inLibrary }
+            }
         }
     }
 
