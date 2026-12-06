@@ -6,6 +6,7 @@ enum LibraryPage: String, Hashable, CaseIterable {
 
 enum Route: Hashable {
     case album(String), playlist(String), artist(String), artistNamed(String), library(LibraryPage), folder(String)
+    case catalogAlbum(String), catalogArtist(String)
     case profile, analytics, settings, equalizer, tuning, downloads, diagnostics
 }
 
@@ -164,6 +165,8 @@ struct AppShell: View {
         case .artistNamed(let name): ArtistLookupView(name: name)
         case .library(let p): LibraryPageView(page: p)
         case .folder(let f): FolderView(name: f)
+        case .catalogAlbum(let id): CatalogAlbumView(id: id)
+        case .catalogArtist(let id): CatalogArtistView(id: id)
         case .profile: ProfileView()
         case .analytics: AnalyticsView()
         case .settings: SettingsView()
