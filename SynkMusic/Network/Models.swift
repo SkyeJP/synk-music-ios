@@ -329,13 +329,14 @@ struct ProfileUser: Decodable {
     var roles: [String] = []
     var followerCount = 0
     var followingCount = 0
+    var createdAt: String? = nil
 
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
         id = c.str("id"); username = c.str("username"); bio = c.strOrNil("bio")
         avatarUrl = c.strOrNil("avatarUrl"); bannerUrl = c.strOrNil("bannerUrl"); roles = c.list("roles", String.self)
-        followerCount = c.int("followerCount"); followingCount = c.int("followingCount")
+        followerCount = c.int("followerCount"); followingCount = c.int("followingCount"); createdAt = c.strOrNil("createdAt")
     }
 }
 
@@ -354,9 +355,55 @@ struct ProfileStats: Decodable {
 struct ProfileArtist: Decodable, Hashable {
     var name = ""
     var image = ""
+    var artisthash = ""
+    var listenCount = 0
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
-        name = c.str("name"); image = c.str("image")
+        name = c.str("name"); image = c.str("image"); artisthash = c.str("artisthash"); listenCount = c.int("listenCount")
+    }
+}
+
+/// The first song someone played, with when they played it.
+struct ProfileFirstSong: Decodable {
+    var track = Track()
+    var timestamp: String? = nil
+    init(from decoder: Decoder) throws {
+        track = try Track(from: decoder)
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        timestamp = c.strOrNil("timestamp")
+    }
+}
+
+/// A public playlist on a profile. The server sends its tracks, so the cover
+/// mosaic comes from their covers, as for the Library's playlists.
+struct ProfilePlaylist: Decodable {
+    var id = ""
+    var name = ""
+    var customCoverUrl = ""
+    var covers: [String] = []
+    var trackCount = 0
+
+    private struct Cover: Decodable {
+        var cover = ""
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: AnyKey.self)
+            cover = c.str("cover")
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = c.str("_id", c.str("id")); name = c.str("name"); customCoverUrl = c.str("customCoverUrl")
+        let tracks = c.list("tracks", Cover.self)
+        trackCount = tracks.count
+        covers = tracks.map(\.cover).filter { !$0.isEmpty }
+    }
+
+    var playlist: Playlist {
+        var p = Playlist()
+        p.id = id; p.name = name; p.image = customCoverUrl; p.trackCount = trackCount
+        p.coverTracks = Array(covers.prefix(6))
+        return p
     }
 }
 
@@ -366,16 +413,19 @@ struct ProfileResponse: Decodable {
     var topArtists: [ProfileArtist] = []
     var onRepeat: [Track] = []
     var likedSongs: [Track] = []
-    var firstSong: Track? = nil
+    var firstSong: ProfileFirstSong? = nil
     var mutualArtists: [String] = []
+    var pinnedTrack: Track? = nil
+    var publicPlaylists: [ProfilePlaylist] = []
 
     init(user: ProfileUser) { self.user = user }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
         user = c.obj("user", ProfileUser.self) ?? ProfileUser(); stats = c.obj("stats", ProfileStats.self)
         topArtists = c.list("topArtists", ProfileArtist.self); onRepeat = c.list("onRepeat", Track.self)
-        likedSongs = c.list("likedSongs", Track.self); firstSong = c.obj("firstSong", Track.self)
-        mutualArtists = c.list("mutualArtists", String.self)
+        likedSongs = c.list("likedSongs", Track.self); firstSong = c.obj("firstSong", ProfileFirstSong.self)
+        mutualArtists = c.list("mutualArtists", String.self); pinnedTrack = c.obj("pinnedTrack", Track.self)
+        publicPlaylists = c.list("publicPlaylists", ProfilePlaylist.self)
     }
 }
 
