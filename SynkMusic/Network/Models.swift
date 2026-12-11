@@ -63,8 +63,12 @@ func encodeURIComponent(_ s: String) -> String {
 }
 
 enum Covers {
+    /// Full URL for an image the API sends as a path. Uploaded avatars, banners and
+    /// playlist covers are stored as "/v1/covers/proxy?key=...", the old API prefix
+    /// for what the site now serves under "/api/".
     static func absolute(_ s: String) -> String {
         if s.hasPrefix("//") { return "https:" + s }
+        if s.hasPrefix("/v1/") { return "https://synkmusic.co.uk/api/" + String(s.dropFirst(4)) }
         if s.hasPrefix("/") { return "https://synkmusic.co.uk" + s }
         return s
     }
@@ -252,7 +256,7 @@ struct Playlist: Decodable, Hashable, Identifiable {
     }
 
     var coverUrl: String {
-        if !image.isEmpty { return image.hasPrefix("/") ? "https://synkmusic.co.uk" + image : image }
+        if !image.isEmpty { return Covers.absolute(image) }
         let covers = coverTracks.filter { !$0.isEmpty }.prefix(6)
         if covers.isEmpty { return "" }
         return "https://synkmusic.co.uk/api/covers/playlist?covers=\(encodeURIComponent(covers.joined(separator: ",")))"
