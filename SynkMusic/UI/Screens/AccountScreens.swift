@@ -3,12 +3,17 @@ import UIKit
 
 // MARK: You
 
+/// Your profile: the banner, or a wash of your picture's colour, behind a large
+/// round picture, your name, followers and buttons for stats and settings, then
+/// your numbers and the music that defines you. Matches the Android page.
 struct ProfileView: View {
     @EnvironmentObject private var session: SessionStore
     @Environment(\.navigate) private var navigate
     @Environment(\.playTrack) private var play
     @State private var profile: ProfileResponse?
     @State private var loading = true
+    @State private var tint = Color(hex: 0x1C1C1E)
+    @State private var scrolled = false
 
     var body: some View {
         ScrollView {
@@ -20,12 +25,29 @@ struct ProfileView: View {
                 Text("Profile unavailable").font(sans: 15).foregroundStyle(Theme.muted).frame(maxWidth: .infinity).padding(.top, 200)
             }
         }
+        .scrollIndicators(.hidden)
         .background(Theme.ink)
         .ignoresSafeArea(edges: .top)
-        .navigationTitle("")
+        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > 300 } action: { _, now in
+            if now != scrolled { withAnimation(.easeOut(duration: 0.18)) { scrolled = now } }
+        }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(profile?.user.username ?? "").font(sans: 16, 600).foregroundStyle(Theme.fg).lineLimit(1)
+                    .opacity(scrolled ? 1 : 0)
+            }
+        }
+        .tint(Theme.fg)
+        .artTint(tintSource, value: 0.32, into: $tint)
         .task(id: session.user?.username) { await load() }
         .refreshable { await load() }
+    }
+
+    private var tintSource: String {
+        let a = profile?.user.avatarUrl ?? ""
+        return a.isEmpty ? (profile?.user.bannerUrl ?? "") : a
     }
 
     private func load() async {
@@ -42,122 +64,220 @@ struct ProfileView: View {
     }
 
     @ViewBuilder private func content(_ p: ProfileResponse) -> some View {
-        let role = p.user.roles.first
         VStack(alignment: .leading, spacing: 0) {
-            ZStack {
-                Theme.surface2
-                if let b = p.user.bannerUrl, !b.isEmpty { RemoteImage(url: b) }
-                LinearGradient(colors: [.clear, Theme.ink], startPoint: .top, endPoint: .bottom)
+            header(p.user)
+            HStack(spacing: 12) {
+                GlassButton(icon: SynkIcons.chart, label: "Your Stats") { navigate(.analytics) }
+                GlassButton(icon: SynkIcons.settings, label: "Settings") { navigate(.settings) }
             }
-            .frame(height: 220)
-            .clipped()
-            VStack(alignment: .leading, spacing: 0) {
-                Artwork(url: p.user.avatarUrl ?? "", round: true).frame(width: 96, height: 96)
-                Spacer().frame(height: 10)
-                HStack(spacing: 8) {
-                    Text(p.user.username).font(sans: 28, 700).foregroundStyle(Theme.fg)
-                    if let role {
-                        Text(role.uppercased()).font(sans: 9, 700)
-                            .foregroundStyle(role == "owner" ? Color(hex: 0xFFE066) : Theme.fg)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(RoundedRectangle(cornerRadius: 4).fill(role == "owner" ? Color(hex: 0xFFE066, alpha: 0.2) : Theme.surface2))
-                    }
-                }
-                Text("\(p.user.followerCount) followers, \(p.user.followingCount) following").font(sans: 12).foregroundStyle(Theme.muted)
-                if let bio = p.user.bio, !bio.isEmpty {
-                    Text(bio).font(sans: 14).foregroundStyle(Theme.muted).padding(.top, 10)
-                }
-                if let s = p.stats {
-                    Spacer().frame(height: 16)
-                    HStack(spacing: 8) { stat("Streams", s.totalListens); stat("Minutes", s.totalMinutesListened) }
-                    Spacer().frame(height: 8)
-                    HStack(spacing: 8) { stat("Tracks", s.uniqueTracks); stat("Playlists", s.playlistCount) }
-                }
-                if !p.mutualArtists.isEmpty {
-                    Text("You both listen to").font(sans: 12).foregroundStyle(Theme.muted).padding(.top, 16).padding(.bottom, 6)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(p.mutualArtists, id: \.self) { n in
-                                Text(n).font(sans: 13).foregroundStyle(Theme.fg).padding(.horizontal, 12).padding(.vertical, 6)
-                                    .background(Capsule().fill(Theme.surface2))
-                            }
+            .padding(.horizontal, 16)
+            .padding(.top, 20)
+            if let s = p.stats {
+                numbers(s).padding(.horizontal, 16).padding(.top, 24)
+            }
+            if !p.mutualArtists.isEmpty {
+                SectionTitle("You Both Listen To")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(p.mutualArtists, id: \.self) { n in
+                            Text(n).font(sans: 14, 500).foregroundStyle(Theme.fg)
+                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                .background(Capsule().fill(Color.white.opacity(0.1)))
                         }
                     }
+                    .padding(.horizontal, 16)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, -48)
+            if let t = p.pinnedTrack, !t.displayTitle.isEmpty {
+                SectionTitle("Pinned")
+                TrackRow(track: t) { play(t, [t]) }.padding(.horizontal, 16)
+            }
             if !p.topArtists.isEmpty {
-                heading("Top artists").padding(.top, 8)
+                SectionTitle("Top Artists")
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 4) {
-                        ForEach(p.topArtists, id: \.self) { a in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Artwork(url: a.image, round: true).frame(width: 98, height: 98)
-                                Text(a.name).font(sans: 13).foregroundStyle(Theme.fg).lineLimit(1)
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(p.topArtists.enumerated()), id: \.offset) { _, a in
+                            ShelfCard(image: a.image, title: a.name, subtitle: Self.plays(a.listenCount), size: 120, round: true) {
+                                if !a.artisthash.isEmpty { navigate(.artist(a.artisthash)) }
                             }
-                            .frame(width: 110, alignment: .leading)
-                            .padding(6)
                         }
                     }
                     .padding(.horizontal, 16)
                 }
             }
             if !p.onRepeat.isEmpty {
-                heading("On repeat").padding(.top, 16)
-                ForEach(Array(p.onRepeat.prefix(6).enumerated()), id: \.offset) { _, t in
+                SectionTitle("On Repeat")
+                ForEach(Array(p.onRepeat.prefix(5).enumerated()), id: \.offset) { _, t in
                     TrackRow(track: t) { play(t, p.onRepeat) }.padding(.horizontal, 16)
                 }
             }
+            if !p.publicPlaylists.isEmpty {
+                SectionTitle("Playlists")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(p.publicPlaylists.map(\.playlist).enumerated()), id: \.offset) { _, pl in
+                            ShelfCard(image: pl.coverUrl, title: pl.name, subtitle: Self.songs(pl.trackCount), size: 150) {
+                                navigate(.playlist(pl.id))
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
             if !p.likedSongs.isEmpty {
-                heading("Recently liked").padding(.top, 16)
-                ForEach(Array(p.likedSongs.prefix(6).enumerated()), id: \.offset) { _, t in
+                SectionTitle("Recently Liked")
+                ForEach(Array(p.likedSongs.prefix(5).enumerated()), id: \.offset) { _, t in
                     TrackRow(track: t) { play(t, p.likedSongs) }.padding(.horizontal, 16)
                 }
             }
-            if let first = p.firstSong {
-                heading("Where it started").padding(.top, 16)
-                HStack(spacing: 12) {
-                    Artwork(url: first.coverUrl, radius: 6).frame(width: 56, height: 56)
+            if let first = p.firstSong, !first.track.displayTitle.isEmpty {
+                SectionTitle("Where It Started")
+                HStack(spacing: 14) {
+                    Artwork(url: first.track.coverUrl, radius: 8).frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("FIRST SONG PLAYED").font(sans: 10, 700).tracking(1).foregroundStyle(Theme.muted)
-                        Text(first.displayTitle).font(sans: 16, 700).foregroundStyle(Theme.fg).lineLimit(1)
-                        Text(first.artist).font(sans: 13).foregroundStyle(Theme.muted).lineLimit(1)
+                        Text("The first song you played").font(sans: 13).foregroundStyle(Theme.muted)
+                        Text(first.track.displayTitle).font(sans: 17, 600).foregroundStyle(Theme.fg).lineLimit(1)
+                        Text(first.track.artist).font(sans: 14).foregroundStyle(Theme.muted).lineLimit(1)
+                        if let d = Self.date(first.timestamp, "d MMMM yyyy") {
+                            Text(d).font(sans: 13).foregroundStyle(Theme.faint)
+                        }
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                 }
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface2))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.07)))
                 .padding(.horizontal, 16)
             }
-            VStack(spacing: 10) {
-                outline("Settings") { navigate(.settings) }
-                outline("Sign out") { session.logout() }
+            Button { session.logout() } label: {
+                Text("Sign Out").font(sans: 16, 600).foregroundStyle(Theme.danger)
+                    .frame(maxWidth: .infinity).frame(height: 50)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.07)))
             }
-            .padding(20)
+            .buttonStyle(PressStyle())
+            .padding(.horizontal, 16)
+            .padding(.top, 32)
+            .padding(.bottom, 24)
         }
     }
 
-    private func heading(_ t: String) -> some View {
-        Text(t).font(sans: 18, 700).foregroundStyle(Theme.fg).padding(.horizontal, 20).padding(.bottom, 8)
+    private func header(_ u: ProfileUser) -> some View {
+        let width = UIScreen.main.bounds.width
+        let banner = u.bannerUrl ?? ""
+        let role: String? = u.roles.first == "owner" ? "Owner" : u.roles.first == "admin" ? "Admin" : nil
+        let since = Self.date(u.createdAt, "MMMM yyyy").map { "Member since \($0)" }
+        return VStack(spacing: 0) {
+            ZStack {
+                if banner.isEmpty {
+                    LinearGradient(colors: [tint, Theme.ink], startPoint: .top, endPoint: .bottom)
+                } else {
+                    Theme.surface2
+                    RemoteImage(url: banner)
+                }
+                LinearGradient(stops: [
+                    .init(color: .black.opacity(0.35), location: 0),
+                    .init(color: .clear, location: 0.3),
+                    .init(color: .clear, location: 0.6),
+                    .init(color: Theme.ink, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .frame(width: width, height: 260)
+            .clipped()
+            VStack(spacing: 0) {
+                avatar(u).frame(width: 136, height: 136)
+                Text(u.username).font(display: 30, 800).tracking(-0.4).foregroundStyle(Theme.fg)
+                    .lineLimit(1).padding(.top, 14)
+                if role != nil || since != nil {
+                    HStack(spacing: 14) {
+                        if let role { Text(role).font(sans: 14, 600).foregroundStyle(Theme.fg) }
+                        if let since { Text(since).font(sans: 14).foregroundStyle(Theme.muted) }
+                    }
+                    .padding(.top, 4)
+                }
+                if let bio = u.bio, !bio.isEmpty {
+                    Text(bio).font(sans: 15).foregroundStyle(Theme.fg.opacity(0.8)).multilineTextAlignment(.center)
+                        .lineLimit(4).padding(.top, 10)
+                }
+                HStack(spacing: 24) {
+                    count(u.followerCount, "Follower", "Followers")
+                    count(u.followingCount, "Following", "Following")
+                }
+                .padding(.top, 12)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, -75)
+        }
+        .frame(maxWidth: .infinity)
     }
 
-    private func stat(_ label: String, _ v: Int) -> some View {
+    /// The picture over the first letter of the name on bone, which shows while it
+    /// loads or when there is none.
+    private func avatar(_ u: ProfileUser) -> some View {
+        let url = u.avatarUrl ?? ""
+        return ZStack {
+            Theme.bone
+            Text(String(u.username.prefix(1)).uppercased()).font(display: 56, 700).foregroundStyle(Color.black)
+            if !url.isEmpty { RemoteImage(url: url) }
+        }
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 3))
+        .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
+    }
+
+    private func count(_ n: Int, _ one: String, _ many: String) -> some View {
+        HStack(spacing: 5) {
+            Text(Self.number(n)).font(sans: 15, 700).foregroundStyle(Theme.fg)
+            Text(n == 1 ? one : many).font(sans: 15).foregroundStyle(Theme.muted)
+        }
+    }
+
+    /// Plays, minutes, songs and playlists in one rounded panel, two by two.
+    private func numbers(_ s: ProfileStats) -> some View {
+        let line = Color.white.opacity(0.08)
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                cell(Self.number(s.totalListens), "Plays")
+                cell(Self.number(s.totalMinutesListened), "Minutes Listened")
+                    .overlay(alignment: .leading) { Rectangle().fill(line).frame(width: 1).padding(.vertical, 14) }
+            }
+            Rectangle().fill(line).frame(height: 1).padding(.horizontal, 16)
+            HStack(spacing: 0) {
+                cell(Self.number(s.uniqueTracks), "Songs")
+                cell(Self.number(s.playlistCount), "Playlists")
+                    .overlay(alignment: .leading) { Rectangle().fill(line).frame(width: 1).padding(.vertical, 14) }
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.07)))
+    }
+
+    private func cell(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(v)").font(sans: 18, 700).foregroundStyle(Theme.fg)
-            Text(label).font(sans: 12).foregroundStyle(Theme.muted)
+            Text(value).font(display: 26, 700).tracking(-0.3).foregroundStyle(Theme.fg).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(sans: 13).foregroundStyle(Theme.muted).lineLimit(1)
         }
-        .padding(12)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface2))
     }
 
-    private func outline(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(t).font(sans: 15, 500).foregroundStyle(Theme.fg).frame(maxWidth: .infinity).frame(height: 44)
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.25)))
+    private static func number(_ n: Int) -> String { n.formatted(.number.locale(Locale(identifier: "en_GB"))) }
+    private static func plays(_ n: Int) -> String { n <= 0 ? "" : n == 1 ? "1 play" : "\(number(n)) plays" }
+    private static func songs(_ n: Int) -> String { n == 1 ? "1 song" : "\(number(n)) songs" }
+
+    /// An ISO date from the API in UK form, such as "March 2025" or "12 March 2025".
+    private static func date(_ iso: String?, _ format: String) -> String? {
+        guard let iso, !iso.isEmpty else { return nil }
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var parsed = parser.date(from: iso)
+        if parsed == nil {
+            parser.formatOptions = [.withInternetDateTime]
+            parsed = parser.date(from: iso)
         }
-        .buttonStyle(PressStyle())
+        guard let parsed else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.dateFormat = format
+        return f.string(from: parsed)
     }
 }
 
