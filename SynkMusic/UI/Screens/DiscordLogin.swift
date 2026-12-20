@@ -1,5 +1,10 @@
 import SwiftUI
-import WebKit
+
+private struct DiscordLoginStart: Decodable {
+    let id: String
+    let url: String
+    let qr: String
+}
 
 /// Settings row that connects Discord, so SYNK can show what you play in your Discord status.
 struct DiscordRow: View {
@@ -13,7 +18,7 @@ struct DiscordRow: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Discord").font(sans: 15, 500).foregroundStyle(Theme.fg)
-                        Text(username.map { "Showing what you play as \($0)" } ?? "Show what you play in your Discord status, on every device")
+                        Text(username.map { "Showing what you play as \($0) (best effort)" } ?? "Show what you play in your Discord status, on every device. Discord may sign you out.")
                             .font(sans: 12).foregroundStyle(Theme.muted)
                     }
                     Spacer()
@@ -38,102 +43,101 @@ struct DiscordRow: View {
     }
 }
 
+/// Discord's QR remote-auth flow. The app only displays the QR code and polls
+/// for completion; the token never passes through the app.
 struct DiscordLoginSheet: View {
     var onDone: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var saving = false
+    @State private var login: DiscordLoginStart?
+    @State private var progress = "pending"
+    @State private var username: String?
     @State private var error: String?
+    @State private var starting = false
 
     var body: some View {
         NavigationStack {
             ZStack {
-                DiscordWebView { token in Task { await save(token) } }
-                if saving {
-                    Color.black.opacity(0.5).ignoresSafeArea()
-                    Spinner()
+                if starting {
+                    ProgressView("Requesting login…")
+                } else if let login {
+                    VStack(spacing: 16) {
+                        if let image = qrImage(login.qr) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 180, height: 180)
+                                .background(Color.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        if progress == "failed" {
+                            Text(error ?? "Discord refused the login.")
+                                .font(sans: 13).foregroundStyle(Theme.fg)
+                            Button("Try Again") { Task { await start() } }
+                        } else if progress == "scanned" {
+                            Text("Confirm the login in Discord as \(username ?? "Discord").")
+                                .font(sans: 13).foregroundStyle(Theme.fg)
+                        } else {
+                            Text("Scan this with the Discord app on your phone, then open You → Settings → Scan QR Code.")
+                                .font(sans: 13).foregroundStyle(Theme.fg)
+                            if let url = URL(string: login.url) {
+                                Link("Open in Discord", destination: url).font(sans: 13, 600)
+                            }
+                        }
+                        Text("SYNK keeps this login encrypted on its server to set your status. Discord does not officially allow it, may ask for a captcha, and may sign the account out. Use a disposable account.")
+                            .font(sans: 11).foregroundStyle(Theme.muted)
+                    }
+                    .padding()
                 }
             }
             .navigationTitle("Log In With Discord")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .alert("Couldn't connect Discord", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") { dismiss() }
-            } message: {
-                Text(error ?? "")
+            .task(id: login?.id) {
+                guard let id = login?.id else { return }
+                await poll(id)
             }
+            .task { await start() }
         }
     }
 
-    @MainActor private func save(_ token: String) async {
-        guard !saving else { return }
-        saving = true
+    private func qrImage(_ value: String) -> UIImage? {
+        let base64 = value.split(separator: ",", maxSplits: 1).last.map(String.init) ?? value
+        guard let data = Data(base64Encoded: base64) else { return nil }
+        return UIImage(data: data)
+    }
+
+    @MainActor private func start() async {
+        guard !starting else { return }
+        starting = true
+        error = nil
+        progress = "pending"
         do {
-            let d = try await API.shared.data(API.shared.request("discord", method: "POST", body: ["token": token]))
-            let name = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["username"] as? String ?? "Discord"
-            onDone(name)
-            dismiss()
-        } catch {
-            self.error = error.localizedDescription
-            saving = false
+            login = try await API.shared.send("discord/login", method: "POST")
+        } catch let e {
+            error = e.localizedDescription
+            progress = "failed"
         }
-    }
-}
-
-/// discord.com's own login page, so Discord's captcha and two-factor work as normal.
-/// Nothing is kept after the sheet closes; the login is read from the first signed-in request.
-struct DiscordWebView: UIViewRepresentable {
-    var onToken: (String) -> Void
-
-    private static let hook = """
-    (function () {
-      var sent = false;
-      function grab(v) {
-        if (sent || typeof v !== 'string' || v.length < 30 || v.indexOf('Bot ') === 0 || v.indexOf('Bearer ') === 0) return;
-        sent = true;
-        window.webkit.messageHandlers.synk.postMessage(v);
-      }
-      var set = XMLHttpRequest.prototype.setRequestHeader;
-      XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
-        if (String(k).toLowerCase() === 'authorization') grab(v);
-        return set.apply(this, arguments);
-      };
-      var f = window.fetch;
-      window.fetch = function (input, init) {
-        try {
-          var h = init && init.headers;
-          var v = h && (typeof h.get === 'function' ? h.get('Authorization') : (h.Authorization || h.authorization));
-          if (v) grab(v);
-        } catch (e) {}
-        return f.apply(this, arguments);
-      };
-    })();
-    """
-
-    func makeCoordinator() -> Coordinator { Coordinator(onToken: onToken) }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let cfg = WKWebViewConfiguration()
-        cfg.websiteDataStore = .nonPersistent()
-        cfg.userContentController.addUserScript(WKUserScript(source: Self.hook, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        cfg.userContentController.add(context.coordinator, name: "synk")
-        let web = WKWebView(frame: .zero, configuration: cfg)
-        web.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-        web.load(URLRequest(url: URL(string: "https://discord.com/login")!))
-        return web
+        starting = false
     }
 
-    func updateUIView(_ web: WKWebView, context: Context) {}
-
-    static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "synk")
-    }
-
-    final class Coordinator: NSObject, WKScriptMessageHandler {
-        let onToken: (String) -> Void
-        init(onToken: @escaping (String) -> Void) { self.onToken = onToken }
-
-        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            if let t = message.body as? String { onToken(t) }
+    @MainActor private func poll(_ id: String) async {
+        while true {
+            do { try await Task.sleep(nanoseconds: 2_000_000_000) } catch { return }
+            let o = (try? await API.shared.json("discord/login", ["id": id])) ?? [:]
+            let status = o["status"] as? String ?? "pending"
+            if let user = o["user"] as? [String: Any], let name = user["username"] as? String {
+                username = name
+            }
+            progress = status
+            if status == "done" {
+                onDone(username ?? "Discord")
+                dismiss()
+                return
+            }
+            if status == "failed" {
+                error = o["error"] as? String ?? "Discord refused the login."
+                return
+            }
         }
     }
 }
