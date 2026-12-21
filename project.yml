@@ -24,6 +24,10 @@ targets:
       - path: SynkMusic
         excludes:
           - "**/*.md"
+    dependencies:
+      # Discord's Social SDK, for the Discord status (see Vendor/README.md).
+      - framework: Vendor/discord_partner_sdk.xcframework
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.synkmusic.app
