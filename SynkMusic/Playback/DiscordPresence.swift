@@ -8,7 +8,9 @@ import UIKit
 /// this app a short-lived Discord token (`/api/discord/...`).
 ///
 /// Everything here runs on the main thread, including the SDK's callbacks,
-/// which only fire inside `Discord_RunCallbacks`.
+/// which only fire inside `Discord_RunCallbacks`. The callbacks are plain C
+/// functions, so they step back onto the main actor with `assumeIsolated`.
+@MainActor
 final class DiscordPresence: ObservableObject {
     static let shared = DiscordPresence()
 
@@ -49,16 +51,18 @@ final class DiscordPresence: ObservableObject {
         Discord_Client_Init(&client)
         Discord_Client_SetApplicationId(&client, Self.applicationId)
         Discord_Client_SetStatusChangedCallback(&client, { status, error, _, _ in
-            DiscordPresence.shared.statusChanged(ready: status == Discord_Client_Status_Ready, failed: error != Discord_Client_Error_None)
+            let ready = status == Discord_Client_Status_Ready
+            let failed = error != Discord_Client_Error_None
+            MainActor.assumeIsolated { DiscordPresence.shared.statusChanged(ready: ready, failed: failed) }
         }, { _ in }, nil)
 
         // The player publishes just before it changes, so look on the next turn of the run loop.
         watching = PlayerController.shared.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.playerChanged() }
+            Task { @MainActor in self?.playerChanged() }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             // Coming back from approving the link in the browser, or after a while away.
-            self?.check()
+            MainActor.assumeIsolated { self?.check() }
         }
         check()
     }
@@ -93,7 +97,7 @@ final class DiscordPresence: ObservableObject {
             }
             self.linking = true
             self.error = nil
-            UIApplication.shared.open(url)
+            _ = await UIApplication.shared.open(url)
         }
     }
 
@@ -120,7 +124,8 @@ final class DiscordPresence: ObservableObject {
         connecting = false
         shownTrack = ""
         // Let the clear go out before the connection closes.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard let self, !self.linked else { return }
             Discord_RunCallbacks()
             Discord_Client_Disconnect(&self.client)
@@ -141,7 +146,8 @@ final class DiscordPresence: ObservableObject {
                 }
                 self.withString(token.accessToken) { value in
                     Discord_Client_UpdateToken(&self.client, Discord_AuthorizationTokenType_Bearer, value, { result, _ in
-                        DiscordPresence.shared.tokenSet(DiscordPresence.succeeded(result))
+                        let ok = DiscordPresence.succeeded(result)
+                        MainActor.assumeIsolated { DiscordPresence.shared.tokenSet(ok) }
                     }, { _ in }, nil)
                 }
                 self.startPump()
@@ -239,7 +245,7 @@ final class DiscordPresence: ObservableObject {
 
         Discord_Client_UpdateRichPresence(&client, &activity, { result, _ in
             // Send it again on the next change rather than leave a stale status.
-            if !DiscordPresence.succeeded(result) { DiscordPresence.shared.shownTrack = "" }
+            if !DiscordPresence.succeeded(result) { MainActor.assumeIsolated { DiscordPresence.shared.shownTrack = "" } }
         }, { _ in }, nil)
         Discord_ActivityTimestamps_Drop(&times)
         Discord_ActivityAssets_Drop(&assets)
@@ -251,16 +257,19 @@ final class DiscordPresence: ObservableObject {
     private func startPump() {
         guard pump == nil else { return }
         pump = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            Discord_RunCallbacks()
-            if self.online, let idle = self.idleSince, Date().timeIntervalSince(idle) > Self.idleDisconnect {
-                Discord_Client_Disconnect(&self.client)
-                self.online = false
-                self.connecting = false
-                self.shownTrack = ""
-            }
-            if !self.online && !self.connecting { self.stopPump() }
+            MainActor.assumeIsolated { self?.tick() }
         }
+    }
+
+    private func tick() {
+        Discord_RunCallbacks()
+        if online, let idle = idleSince, Date().timeIntervalSince(idle) > Self.idleDisconnect {
+            Discord_Client_Disconnect(&client)
+            online = false
+            connecting = false
+            shownTrack = ""
+        }
+        if !online && !connecting { stopPump() }
     }
 
     private func stopPump() {
@@ -269,7 +278,7 @@ final class DiscordPresence: ObservableObject {
     }
 
     /// Discord refuses the whole status if a text is under 2 or over 128 characters.
-    private static func fit(_ text: String) -> String {
+    nonisolated private static func fit(_ text: String) -> String {
         let cut = String(text.prefix(128))
         return cut.count < 2 ? cut + String(repeating: " ", count: 2 - cut.count) : cut
     }
@@ -281,7 +290,7 @@ final class DiscordPresence: ObservableObject {
     }
 
     /// Copies a string the SDK returned and frees the SDK's copy.
-    private static func take(_ text: Discord_String) -> String {
+    nonisolated private static func take(_ text: Discord_String) -> String {
         guard let ptr = text.ptr else { return "" }
         let out = String(decoding: UnsafeBufferPointer(start: ptr, count: text.size), as: UTF8.self)
         Discord_Free(ptr)
@@ -289,7 +298,7 @@ final class DiscordPresence: ObservableObject {
     }
 
     /// Reads a callback's result and releases it.
-    private static func succeeded(_ result: UnsafeMutablePointer<Discord_ClientResult>?) -> Bool {
+    nonisolated private static func succeeded(_ result: UnsafeMutablePointer<Discord_ClientResult>?) -> Bool {
         guard let result else { return false }
         let ok = Discord_ClientResult_Successful(result)
         Discord_ClientResult_Drop(result)
