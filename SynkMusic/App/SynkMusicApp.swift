@@ -121,6 +121,7 @@ struct SynkMusicApp: App {
         nav.titleTextAttributes = [.font: SynkFont.ui("Figtree", 17, 600), .foregroundColor: UIColor.white]
         _ = SettingsStore.shared
         DeviceTuningManager.shared.start()
+        DiscordPresence.shared.start()
     }
 
     var body: some Scene {
