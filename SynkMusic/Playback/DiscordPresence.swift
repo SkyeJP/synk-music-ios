@@ -1,7 +1,6 @@
 import Combine
 import SwiftUI
 import UIKit
-import discord_partner_sdk
 
 /// Shows the playing song as the user's Discord status ("Listening to SYNK Music")
 /// through Discord's Social SDK. The link to Discord belongs to the SYNK account:

@@ -33,6 +33,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.synkmusic.app
         PRODUCT_NAME: SYNK
         INFOPLIST_FILE: SynkMusic/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: SynkMusic/Support/SynkMusic-Bridging-Header.h
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         SWIFT_STRICT_CONCURRENCY: minimal
