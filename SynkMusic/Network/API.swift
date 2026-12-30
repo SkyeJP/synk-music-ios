@@ -160,6 +160,13 @@ extension API {
         let r: UserWrap = try await send("auth/verify", body: ["email": email, "code": code])
         return (r.token, r.user)
     }
+    /// A one-time code that signs SYNK's screen in on a Cast device.
+    func castCode() async throws -> String {
+        struct Code: Decodable { let code: String }
+        let r: Code = try await send("auth/cast/code")
+        return r.code
+    }
+
     func me() async throws -> User? { let r: UserWrap = try await get("auth/me"); return r.user }
     func logout() async { try? await sendVoid("auth/logout") }
     func profile(_ username: String) async throws -> ProfileResponse {

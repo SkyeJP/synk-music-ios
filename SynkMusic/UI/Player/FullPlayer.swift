@@ -341,6 +341,7 @@ private struct DevicesPanel: View {
     @Binding var showLt: Bool
     @EnvironmentObject private var cdc: CdcClient
     @EnvironmentObject private var lt: LtClient
+    @ObservedObject private var cast = CastManager.shared
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -354,7 +355,7 @@ private struct DevicesPanel: View {
                 .hairline(0)
                 .padding(.bottom, 16)
                 Text("Play on").font(sans: 17, 600).foregroundStyle(Theme.fg).padding(.bottom, 8)
-                let list = cdc.devices.filter { $0.online || $0.deviceId == cdc.selfId }
+                let list = cdc.devices.filter { ($0.online && $0.deviceId != cast.screenId) || $0.deviceId == cdc.selfId }
                 let mine = list.contains { $0.deviceId == cdc.selfId } ? list : [CdcDevice(deviceId: cdc.selfId, name: "This phone", type: "mobile")] + list
                 ForEach(mine) { d in
                     let playing = d.deviceId == cdc.activeId || (cdc.activeId == nil && d.deviceId == cdc.selfId)
@@ -370,6 +371,26 @@ private struct DevicesPanel: View {
                     }
                     .buttonStyle(.plain)
                 }
+                let tvs = (cast.connected.map { [$0] } ?? []) + cast.devices.filter { $0.id != cast.connected?.id }
+                ForEach(tvs) { d in
+                    let on = d.id == cast.connected?.id
+                    let note = on ? "Stop casting" : d.id == cast.connecting?.id ? "Connecting" : ""
+                    Button { if on { cast.stop() } else { cast.cast(to: d) } } label: {
+                        HStack(spacing: 10) {
+                            Text(d.name).font(sans: 16).foregroundStyle(Theme.fg).lineLimit(1)
+                            Spacer()
+                            if !note.isEmpty { Text(note).font(sans: 13).foregroundStyle(Theme.fg.opacity(0.55)) }
+                            SynkIcon(SynkIcons.cast, size: 20, tint: Theme.fg.opacity(on ? 0.9 : 0.55))
+                        }
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
+                        .hairline(0)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if let problem = cast.problem {
+                    Text(problem).font(sans: 13).foregroundStyle(Theme.danger).padding(.vertical, 10)
+                }
                 Button { showLt = true } label: {
                     HStack {
                         Text("Listen Together").font(sans: 16).foregroundStyle(Theme.fg)
@@ -382,7 +403,11 @@ private struct DevicesPanel: View {
                 .buttonStyle(.plain)
             }
         }
-        .onAppear { cdc.connect() }
+        .onAppear {
+            cdc.connect()
+            cast.watch()
+        }
+        .onDisappear { cast.unwatch() }
     }
 }
 

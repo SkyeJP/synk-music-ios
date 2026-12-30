@@ -31,6 +31,13 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_googlecast._tcp</string>
+		<string>_A104BDF1._googlecast._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>SYNK looks for TVs and speakers on your Wi-Fi that can play your music.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>SYNK saves your Wrapped card to your photos.</string>
 	<key>UIAppFonts</key>
